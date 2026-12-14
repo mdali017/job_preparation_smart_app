@@ -1,0 +1,109 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { FileUp, FolderTree, ListChecks, ShieldAlert } from 'lucide-react';
+import { AppHeader } from '@/components/layout/AppHeader';
+import { LogoutButton } from '@/features/auth/components/LogoutButton';
+import { canAccessAdminRoute } from '@/features/auth/utils/roleGuard';
+import { getSupabasePublicEnv } from '@/lib/supabase/config';
+import { createClient } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
+
+const ADMIN_SECTIONS = [
+  {
+    href: '/admin/taxonomy',
+    icon: FolderTree,
+    title: 'ট্যাক্সোনমি ম্যানেজার',
+    description: 'পরীক্ষা, সিলেবাস, বিষয় ও টপিক পরিচালনা করুন (Phase 1)।',
+  },
+  {
+    href: '/admin/questions',
+    icon: ListChecks,
+    title: 'প্রশ্ন ব্যাংক ও যাচাই',
+    description: 'প্রশ্ন তৈরি, এডিট, স্ট্যাটাস পরিবর্তন এবং অডিট লগ দেখুন (Phase 1)।',
+  },
+  {
+    href: '/admin/imports',
+    icon: FileUp,
+    title: 'AI প্রশ্নপত্র ইমপোর্ট',
+    description: 'PDF ও ছবি আপলোড করে প্রশ্ন এক্সট্র্যাক্ট ও রিভিউ করুন (Phase 2)।',
+  },
+] as const;
+
+export default async function AdminHomePage() {
+  if (!getSupabasePublicEnv().isConfigured) {
+    redirect('/login?next=/admin');
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect('/login?next=/admin');
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('full_name, role')
+    .eq('id', user.id)
+    .single();
+
+  if (!canAccessAdminRoute(profile?.role)) {
+    redirect('/403');
+  }
+
+  return (
+    <div className="min-h-dvh bg-[var(--bg-page)]">
+      <AppHeader
+        rightSlot={
+          <>
+            <Link
+              href="/dashboard"
+              className="inline-flex min-h-[44px] items-center rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+            >
+              লার্নার ড্যাশবোর্ড
+            </Link>
+            <LogoutButton />
+          </>
+        }
+      />
+
+      <main className="mx-auto w-full max-w-screen-xl px-4 py-6 sm:px-6 sm:py-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-primary-active)]">
+              <ShieldAlert className="h-3.5 w-3.5" />
+              ভূমিকা: {profile?.role}
+            </span>
+            <h1 className="mt-2 text-2xl font-bold leading-[1.3] text-[var(--text-primary)] md:text-[2rem]">
+              অ্যাডমিন ও এডিটর কন্ট্রোল প্যানেল
+            </h1>
+          </div>
+        </div>
+
+        <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
+          {ADMIN_SECTIONS.map((section) => {
+            const Icon = section.icon;
+            return (
+              <Link
+                key={section.href}
+                href={section.href}
+                className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-xs transition-colors hover:border-[var(--color-primary-border)] hover:bg-[var(--color-primary-soft)]/30"
+              >
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <h2 className="mt-4 text-lg font-semibold text-[var(--text-primary)]">
+                  {section.title}
+                </h2>
+                <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{section.description}</p>
+              </Link>
+            );
+          })}
+        </section>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js / Build outputs
+frontend/.next/
+frontend/out/
+backend/dist/
+dist/
+build/
+
+# Environment variables (never commit real keys)
+.env
+.env.local
+.env.*.local
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+backend/.env
+backend/.env.local
+backend/.env.*.local
+
+# Testing & coverage
+coverage/
+frontend/playwright-report/
+frontend/test-results/
+
+# Logs & OS files
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+
+# Supabase local temp
+backend/supabase/.branches/
+backend/supabase/.temp/
+docs
+project_docx
