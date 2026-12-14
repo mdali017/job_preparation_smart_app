@@ -356,6 +356,33 @@ export interface Database {
         };
         Relationships: [];
       };
+      question_audit_log: {
+        Row: {
+          id: string;
+          question_id: string;
+          user_id: string | null;
+          action: string;
+          changed_fields: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          question_id: string;
+          user_id?: string | null;
+          action: string;
+          changed_fields?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          question_id?: string;
+          user_id?: string | null;
+          action?: string;
+          changed_fields?: Json;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       imports: {
         Row: {
           id: string;
