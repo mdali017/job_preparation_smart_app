@@ -334,6 +334,8 @@ export interface Database {
           exam_edition_id: string | null;
           year: number | null;
           question_number: number | null;
+          source_label: string | null;
+          exam_key: string | null;
           created_at: string;
         };
         Insert: {
@@ -343,6 +345,8 @@ export interface Database {
           exam_edition_id?: string | null;
           year?: number | null;
           question_number?: number | null;
+          source_label?: string | null;
+          exam_key?: string | null;
           created_at?: string;
         };
         Update: {
@@ -352,6 +356,8 @@ export interface Database {
           exam_edition_id?: string | null;
           year?: number | null;
           question_number?: number | null;
+          source_label?: string | null;
+          exam_key?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -491,6 +497,8 @@ export interface Database {
           topic_id: string;
           one_line_summary: string;
           body: string;
+          blocks: Json;
+          importance: number;
           status: ArticleStatus;
           created_by: string | null;
           published_by: string | null;
@@ -503,6 +511,8 @@ export interface Database {
           topic_id: string;
           one_line_summary: string;
           body: string;
+          blocks?: Json;
+          importance?: number;
           status?: ArticleStatus;
           created_by?: string | null;
           published_by?: string | null;
@@ -515,6 +525,8 @@ export interface Database {
           topic_id?: string;
           one_line_summary?: string;
           body?: string;
+          blocks?: Json;
+          importance?: number;
           status?: ArticleStatus;
           created_by?: string | null;
           published_by?: string | null;
@@ -824,6 +836,10 @@ export interface Database {
       };
     };
     Functions: {
+      replace_question_appearances: {
+        Args: { p_question_id: string; p_appearances: Json };
+        Returns: Database['public']['Tables']['question_appearances']['Row'][];
+      };
       submit_practice_answer: {
         Args: {
           p_question_id: string;

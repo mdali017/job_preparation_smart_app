@@ -5,6 +5,7 @@ import { env } from './core/config/env.js';
 import { errorHandler } from './core/middleware/errorHandler.js';
 import { createAuthRouter } from './modules/auth/index.js';
 import { createHealthRouter } from './modules/health/index.js';
+import { createImportsRouter } from './modules/imports/index.js';
 import { createQuestionsRouter } from './modules/questions/index.js';
 import { createTaxonomyRouter } from './modules/taxonomy/index.js';
 
@@ -24,6 +25,7 @@ export function createApp(): Express {
   app.use('/api/v1/auth', createAuthRouter());
   app.use('/api/v1/taxonomy', createTaxonomyRouter());
   app.use('/api/v1/questions', createQuestionsRouter());
+  app.use('/api/v1/imports', createImportsRouter());
 
   app.use(errorHandler);
 

@@ -14,7 +14,7 @@ const QUESTION_COLUMNS =
   'id, subject_id, topic_id, passage, question_text, options, correct_option, explanation, explanation_source, difficulty, language, has_figure, figure_url, status, answer_verified, text_hash, created_by, verified_by, created_at, updated_at';
 
 const APPEARANCE_COLUMNS =
-  'id, question_id, exam_id, exam_edition_id, year, question_number, created_at';
+  'id, question_id, exam_id, exam_edition_id, year, question_number, source_label, exam_key, created_at';
 
 const AUDIT_COLUMNS = 'id, question_id, user_id, action, changed_fields, created_at';
 
@@ -212,36 +212,25 @@ export class QuestionsRepository {
     questionId: string,
     appearances: QuestionAppearanceInput[]
   ): Promise<QuestionAppearanceDto[]> {
-    const client = createUserSupabaseClient(accessToken);
-
-    const { error: delError } = await client
-      .from('question_appearances')
-      .delete()
-      .eq('question_id', questionId);
-
-    if (delError) {
-      throw new AppError(delError.message, 400, 'BAD_REQUEST');
-    }
-
-    if (appearances.length === 0) {
-      return [];
-    }
-
-    const rowsToInsert = appearances.map((app) => ({
-      question_id: questionId,
+    const rows = appearances.map((app) => ({
       exam_id: app.exam_id ?? null,
       exam_edition_id: app.exam_edition_id ?? null,
       year: app.year ?? null,
       question_number: app.question_number ?? null,
+      source_label: app.source_label ?? null,
+      exam_key: app.exam_key ?? null,
     }));
 
-    const { data, error } = await client
-      .from('question_appearances')
-      .insert(rowsToInsert)
+    const { data, error } = await createUserSupabaseClient(accessToken)
+      .rpc('replace_question_appearances', { p_question_id: questionId, p_appearances: rows })
       .select(APPEARANCE_COLUMNS);
 
     if (error) {
-      throw new AppError(error.message, 400, 'BAD_REQUEST');
+      const message =
+        error.code === '23505'
+          ? 'একই পরীক্ষা দুবার দেওয়া হয়েছে। একটি সরিয়ে দিন।'
+          : error.message;
+      throw new AppError(message, 400, 'BAD_REQUEST');
     }
 
     return (data ?? []) as QuestionAppearanceDto[];

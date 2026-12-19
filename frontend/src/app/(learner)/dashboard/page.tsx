@@ -107,9 +107,18 @@ export default async function DashboardPage() {
         </section>
 
         <section className="mt-8">
-          <h2 className="text-lg font-semibold leading-[1.35] text-[var(--text-primary)] md:text-2xl">
-            বিষয়সমূহ
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold leading-[1.35] text-[var(--text-primary)] md:text-2xl">
+              বিষয়সমূহ
+            </h2>
+            <Link
+              href="/articles"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+            >
+              <BookOpen className="h-4 w-4" />
+              টপিক নোট পড়ুন
+            </Link>
+          </div>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
             {(subjects ?? []).map((subject) => (
               <div

@@ -70,14 +70,15 @@ export class QuestionsService {
     const previous = await this.repository.getQuestionById(accessToken, id);
     const text_hash = computeQuestionTextHash(input.question_text, input.options);
 
+    // First, because it can reject the same exam listed twice; then nothing has changed yet.
+    const appearances = input.appearances
+      ? await this.repository.replaceAppearances(accessToken, id, input.appearances)
+      : await this.repository.getAppearances(accessToken, id);
+
     const updated = await this.repository.updateQuestion(accessToken, id, userId, {
       ...input,
       text_hash,
     });
-
-    const appearances = input.appearances
-      ? await this.repository.replaceAppearances(accessToken, id, input.appearances)
-      : await this.repository.getAppearances(accessToken, id);
 
     const changedFields = computeQuestionChangedFields(previous, updated);
     const action = previous.status !== updated.status ? 'status_change' : 'update';

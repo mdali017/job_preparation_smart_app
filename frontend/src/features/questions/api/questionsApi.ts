@@ -18,7 +18,28 @@ import {
 const QUESTION_COLUMNS =
   'id, subject_id, topic_id, passage, question_text, options, correct_option, explanation, explanation_source, difficulty, language, has_figure, figure_url, status, answer_verified, text_hash, source_import_id, source_page_no, source_q_no, confidence, conflict_with_question_id, needs_duplicate_review, created_by, verified_by, created_at, updated_at';
 
+const APPEARANCE_COLUMNS =
+  'id, question_id, exam_id, exam_edition_id, year, question_number, source_label, exam_key, created_at';
+
 const PAGE_SIZE = 25;
+
+/** Swaps the whole list in one database transaction, so a rejected list changes nothing. */
+async function replaceAppearances(
+  questionId: string,
+  appearances: SaveQuestionPayload['appearances']
+): Promise<{ data: QuestionDetailData['appearances']; error: string | null }> {
+  const { data, error } = await createClient()
+    .rpc('replace_question_appearances', { p_question_id: questionId, p_appearances: appearances })
+    .select(APPEARANCE_COLUMNS);
+  if (!error) return { data: data ?? [], error: null };
+  return {
+    data: [],
+    error:
+      error.code === '23505'
+        ? 'একই পরীক্ষা দুবার দেওয়া হয়েছে। একটি সরিয়ে দিন।'
+        : error.message,
+  };
+}
 
 export const questionsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -169,7 +190,7 @@ export const questionsApi = baseApi.injectEndpoints({
             supabase.from('questions').select(QUESTION_COLUMNS).eq('id', id).single(),
             supabase
               .from('question_appearances')
-              .select('id, question_id, exam_id, exam_edition_id, year, question_number, created_at')
+              .select(APPEARANCE_COLUMNS)
               .eq('question_id', id)
               .order('year', { ascending: false }),
             supabase
@@ -257,26 +278,8 @@ export const questionsApi = baseApi.injectEndpoints({
             };
           }
 
-          let appearances: QuestionDetailData['appearances'] = [];
-          if (payload.appearances.length > 0) {
-            const { data: appData, error: appErr } = await supabase
-              .from('question_appearances')
-              .insert(
-                payload.appearances.map((a) => ({
-                  question_id: created.id,
-                  exam_id: a.exam_id,
-                  exam_edition_id: a.exam_edition_id,
-                  year: a.year,
-                  question_number: a.question_number,
-                }))
-              )
-              .select('id, question_id, exam_id, exam_edition_id, year, question_number, created_at');
-
-            if (appErr) {
-              return { error: { status: 400, data: appErr.message } };
-            }
-            appearances = appData ?? [];
-          }
+          const { data: appearances, error: appErr } = await replaceAppearances(created.id, payload.appearances);
+          if (appErr) return { error: { status: 400, data: appErr } };
 
           const { data: auditData } = await supabase
             .from('question_audit_log')
@@ -345,6 +348,10 @@ export const questionsApi = baseApi.injectEndpoints({
           ];
           const textHash = await computeQuestionTextHash(payload.question_text, trimmedOptions);
 
+          // First, because it can reject the same exam listed twice; then nothing has changed yet.
+          const { data: appearances, error: appErr } = await replaceAppearances(id, payload.appearances);
+          if (appErr) return { error: { status: 400, data: appErr } };
+
           const { data: updated, error: updateErr } = await supabase
             .from('questions')
             .update({
@@ -371,35 +378,6 @@ export const questionsApi = baseApi.injectEndpoints({
             return {
               error: { status: 400, data: updateErr?.message ?? 'প্রশ্ন আপডেট করা যায়নি' },
             };
-          }
-
-          const { error: delAppErr } = await supabase
-            .from('question_appearances')
-            .delete()
-            .eq('question_id', id);
-          if (delAppErr) {
-            return { error: { status: 400, data: delAppErr.message } };
-          }
-
-          let appearances: QuestionDetailData['appearances'] = [];
-          if (payload.appearances.length > 0) {
-            const { data: appData, error: appErr } = await supabase
-              .from('question_appearances')
-              .insert(
-                payload.appearances.map((a) => ({
-                  question_id: id,
-                  exam_id: a.exam_id,
-                  exam_edition_id: a.exam_edition_id,
-                  year: a.year,
-                  question_number: a.question_number,
-                }))
-              )
-              .select('id, question_id, exam_id, exam_edition_id, year, question_number, created_at');
-
-            if (appErr) {
-              return { error: { status: 400, data: appErr.message } };
-            }
-            appearances = appData ?? [];
           }
 
           const diff = computeQuestionAuditDiff(previous as QuestionRow, updated as QuestionRow);

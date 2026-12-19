@@ -25,8 +25,8 @@ const ADMIN_SECTIONS = [
   {
     href: '/admin/imports',
     icon: FileUp,
-    title: 'AI প্রশ্নপত্র ইমপোর্ট',
-    description: 'PDF ও ছবি আপলোড করে প্রশ্ন এক্সট্র্যাক্ট ও রিভিউ করুন (Phase 2)।',
+    title: 'ছবি থেকে নোট ও প্রশ্ন',
+    description: 'বইয়ের পাতা বা প্রশ্নপত্রের ছবি দিন, তারপর তৈরি নোট ও প্রশ্ন মিলিয়ে প্রকাশ করুন।',
   },
 ] as const;
 

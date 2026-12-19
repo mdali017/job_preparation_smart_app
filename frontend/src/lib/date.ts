@@ -17,6 +17,17 @@ export function formatDhakaDate(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Date and clock time in Dhaka, e.g. "২০ ডিসেম্বর, ২:০৫ PM". */
+export function formatBanglaTime(value: string): string {
+  return new Intl.DateTimeFormat('bn-BD', {
+    timeZone: DHAKA_TIMEZONE,
+    day: 'numeric',
+    month: 'long',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(value));
+}
+
 export function formatBanglaDate(dateInput: string | Date): string {
   const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
   if (Number.isNaN(date.getTime())) return '';

@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { env } from './core/config/env.js';
 import { logger } from './core/logger/logger.js';
+import { startImportWorker } from './workers/importQueue.js';
 
 const app = createApp();
 
@@ -9,4 +10,5 @@ app.listen(env.PORT, () => {
     port: env.PORT,
     nodeEnv: env.NODE_ENV,
   });
+  startImportWorker();
 });

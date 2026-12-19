@@ -8,6 +8,7 @@ export {
   validateQuestionBusinessRules,
 } from './questions.utils.js';
 export type {
+  OptionKey,
   QuestionAppearanceDto,
   QuestionAppearanceInput,
   QuestionAuditLogDto,
@@ -15,5 +16,6 @@ export type {
   QuestionDto,
   QuestionListFilters,
   QuestionListResponse,
+  QuestionStatus,
   SaveQuestionInput,
 } from './questions.types.js';

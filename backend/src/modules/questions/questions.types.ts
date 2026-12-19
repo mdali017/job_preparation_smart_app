@@ -9,6 +9,8 @@ export interface QuestionAppearanceInput {
   exam_edition_id?: string | null | undefined;
   year?: number | null | undefined;
   question_number?: number | null | undefined;
+  source_label?: string | null | undefined;
+  exam_key?: string | null | undefined;
 }
 
 export interface QuestionAppearanceDto {
@@ -18,6 +20,8 @@ export interface QuestionAppearanceDto {
   exam_edition_id: string | null;
   year: number | null;
   question_number: number | null;
+  source_label: string | null;
+  exam_key: string | null;
   created_at: string;
 }
 

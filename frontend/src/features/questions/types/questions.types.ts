@@ -45,6 +45,8 @@ export interface AppearanceDraft {
   exam_edition_id: string | null;
   year: number | null;
   question_number: number | null;
+  source_label: string | null;
+  exam_key: string | null;
 }
 
 export interface SaveQuestionPayload {
@@ -65,6 +67,8 @@ export interface SaveQuestionPayload {
     exam_edition_id: string | null;
     year: number | null;
     question_number: number | null;
+    source_label: string | null;
+    exam_key: string | null;
   }>;
 }
 

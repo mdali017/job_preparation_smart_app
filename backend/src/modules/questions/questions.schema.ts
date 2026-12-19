@@ -18,6 +18,8 @@ export const appearanceInputSchema = z.object({
   exam_edition_id: z.string().uuid().nullable().optional(),
   year: z.number().int().min(1971).max(2100).nullable().optional(),
   question_number: z.number().int().min(1).max(500).nullable().optional(),
+  source_label: z.string().trim().max(300).nullable().optional(),
+  exam_key: z.string().trim().max(300).nullable().optional(),
 });
 
 export const saveQuestionSchema = z.object({

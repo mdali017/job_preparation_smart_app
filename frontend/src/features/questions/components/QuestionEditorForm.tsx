@@ -97,6 +97,8 @@ export function QuestionEditorForm({ questionId }: QuestionEditorFormProps) {
         exam_edition_id: a.exam_edition_id,
         year: a.year,
         question_number: a.question_number,
+        source_label: a.source_label,
+        exam_key: a.exam_key,
       }))
     );
   }, [detail]);
@@ -139,6 +141,8 @@ export function QuestionEditorForm({ questionId }: QuestionEditorFormProps) {
         exam_edition_id: firstEdition?.id ?? null,
         year: firstEdition?.year ?? new Date().getFullYear(),
         question_number: null,
+        source_label: null,
+        exam_key: null,
       },
     ]);
   }
@@ -170,6 +174,8 @@ export function QuestionEditorForm({ questionId }: QuestionEditorFormProps) {
         exam_edition_id: item.exam_edition_id,
         year: item.year,
         question_number: item.question_number,
+        source_label: item.source_label,
+        exam_key: item.exam_key,
       })),
     };
 
@@ -536,6 +542,8 @@ export function QuestionEditorForm({ questionId }: QuestionEditorFormProps) {
                                   exam_edition_id: ed?.id ?? null,
                                   exam_id: ed?.exam_id ?? item.exam_id,
                                   year: ed?.year ?? item.year,
+                                  // The database works out a new key from the chosen exam.
+                                  exam_key: null,
                                 }
                               : item
                           )
@@ -543,7 +551,7 @@ export function QuestionEditorForm({ questionId }: QuestionEditorFormProps) {
                       }}
                       className="min-h-[44px] w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-base text-[var(--text-primary)]"
                     >
-                      <option value="">সংস্করণ নির্বাচন করুন</option>
+                      <option value="">{row.source_label ?? 'সংস্করণ নির্বাচন করুন'}</option>
                       {(meta?.editions ?? []).map((ed) => (
                         <option key={ed.id} value={ed.id}>
                           {ed.name_bn}
