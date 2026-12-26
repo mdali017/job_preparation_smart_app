@@ -1,27 +1,8 @@
 import type { Metadata } from 'next';
-import { Inter, JetBrains_Mono, Noto_Sans_Bengali } from 'next/font/google';
 import { FeedbackFooter } from '@/features/feedback/components/FeedbackFooter';
 import { StoreProvider } from '@/store/StoreProvider';
+import { inter, jetbrainsMono, notoSansBengali } from './fonts';
 import './globals.css';
-
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-inter',
-  display: 'swap',
-});
-
-const notoSansBengali = Noto_Sans_Bengali({
-  subsets: ['bengali'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-bengali',
-  display: 'swap',
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  variable: '--font-jetbrains-mono',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'চাকরি প্রস্তুতি | বাংলাদেশ চাকরি ও বিসিএস পরীক্ষা প্রস্তুতি',

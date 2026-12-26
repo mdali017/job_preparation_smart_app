@@ -73,7 +73,7 @@ We use an **Emerald-Forest** palette paired with **subtle mint-tinted slate neut
 Pair **`Inter`** (clean Latin letters & digits) with **`Noto Sans Bengali`** (clean Bangla glyphs & conjuncts / যুক্তবর্ণ), plus **`JetBrains Mono`** for timers and code.
 
 - **Primary Sans (`--font-sans`):** `'Inter', 'Noto Sans Bengali', system-ui, sans-serif`
-  *(In `next/font/google`, load both `Inter` and `Noto_Sans_Bengali` as CSS variables `--font-inter` and `--font-bengali`, and combine them so English/numbers use `Inter` and Bangla automatically uses `Noto Sans Bengali`.)*
+  *(The font files live in `frontend/src/app/fonts/` and are loaded with `next/font/local`, so a build never needs Google Fonts. Load both `Inter` and `Noto Sans Bengali` as CSS variables `--font-inter` and `--font-bengali`, and combine them so English/numbers use `Inter` and Bangla automatically uses `Noto Sans Bengali`.)*
 - **Monospace (`--font-mono`):** `'JetBrains Mono', ui-monospace, monospace` — used for exam timers, question numbers, and scores.
 
 ### 2.2 Responsive Type Scale & Line Heights (Mobile-First)
