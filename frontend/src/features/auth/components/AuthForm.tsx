@@ -7,6 +7,13 @@ import { Loader2, LogIn, UserPlus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getSafeRedirectPath } from '../utils/roleGuard';
 
+const SIGN_UP_ERRORS: Record<string, string> = {
+  user_already_exists: 'এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন।',
+  weak_password: 'পাসওয়ার্ডটি সহজে অনুমান করা যায়। অন্য একটি দিন।',
+  email_address_invalid: 'ইমেইল ঠিকানাটি সঠিক নয়।',
+  over_email_send_rate_limit: 'একটু আগেই ইমেইল পাঠানো হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+};
+
 interface AuthFormProps {
   mode: 'login' | 'signup';
   nextPath?: string;
@@ -57,7 +64,9 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
         });
 
         if (error) {
-          setErrorMessage(error.message);
+          setErrorMessage(
+            SIGN_UP_ERRORS[error.code ?? ''] ?? 'অ্যাকাউন্ট খোলা যায়নি। একটু পরে আবার চেষ্টা করুন।'
+          );
           return;
         }
 

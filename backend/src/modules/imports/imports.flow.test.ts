@@ -327,6 +327,101 @@ describe('the same meaning in other words', () => {
   });
 });
 
+describe('sideways photos', () => {
+  const page = { text: JSON.stringify({ turn_needed: 0, questions: [mcq()] }), inputTokens: 1, outputTokens: 1, model: 'm' };
+  const answer = (turn_needed: number) => ({ ...page, text: JSON.stringify({ turn_needed, questions: [mcq({ question_text: 'বানানো প্রশ্ন?' })] }) });
+  const run = async (answers: object[]) => {
+    const { state, repository } = createFakeRepository();
+    const replaceImage = vi.fn(async () => undefined);
+    Object.assign(repository, { replaceImage });
+    const turnImage = vi.fn(async (image: object, turn: number) => ({ ...image, base64: `turned ${turn}` }));
+    const readImage = vi.fn();
+    for (const item of answers) readImage.mockResolvedValueOnce(item);
+    const runner = new ImportRunner({ repository: () => repository, readImage, turnImage, now: () => new Date(), wait: async () => undefined } as never);
+    await runner.run('imp');
+    return { state, replaceImage, turnImage, readImage };
+  };
+
+  it('are turned and read again, and nothing read sideways is kept', async () => {
+    const { state, replaceImage, turnImage } = await run([answer(90), page]);
+    expect(turnImage).toHaveBeenCalledWith(expect.anything(), 90);
+    expect(state.questions.map((q) => q.question_text)).toEqual([mcq().question_text]);
+    expect(replaceImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('fail instead of storing guesses when no direction helps', async () => {
+    const { state, readImage, replaceImage } = await run([answer(90), answer(180), answer(90)]);
+    expect(readImage).toHaveBeenCalledTimes(3);
+    expect(state.questions).toHaveLength(0);
+    expect(state.pages[0]).toMatchObject({ status: 'failed', error_message: expect.stringContaining('কাত') });
+    expect(replaceImage).not.toHaveBeenCalled();
+  });
+
+  it('are noticed when the direction comes as an object of its own', () => {
+    const read = JSON.stringify({ questions: [mcq({ question_text: 'কোনটি {ঠিক}? "}"' })] });
+    expect(parseExtraction(`{"turn_needed": 0}\n${read}`).questions).toHaveLength(1);
+    expect(() => parseExtraction(`{"turn_needed": 90}\n${read}`)).toThrow(/কাত/);
+  });
+
+  it('are refused when an answer is pasted by hand', () => {
+    expect(() => parseExtraction(answer(270).text)).toThrow(/কাত/);
+  });
+
+  it('really turns the picture', async () => {
+    const { default: sharp } = await import('sharp');
+    const { turnImage } = await import('./pageImage.js');
+    const wide = await sharp({ create: { width: 40, height: 20, channels: 3, background: 'white' } }).jpeg().toBuffer();
+    const turned = await turnImage({ base64: wide.toString('base64'), mimeType: 'image/jpeg' }, 90);
+    expect(await sharp(Buffer.from(turned.base64, 'base64')).metadata()).toMatchObject({ width: 20, height: 40 });
+  });
+});
+
+describe('a broken AI answer', () => {
+  const good = { text: JSON.stringify({ questions: [mcq()] }), inputTokens: 1, outputTokens: 1, model: 'm' };
+  const broken = { ...good, text: good.text.slice(0, -4) };
+  const run = async (readImage: ReturnType<typeof vi.fn>) => {
+    const { state, repository } = createFakeRepository();
+    await new ImportRunner({ repository: () => repository, readImage, now: () => new Date(), wait: async () => undefined } as never).run('imp');
+    return state;
+  };
+
+  it('gets a second chance, also after the service was busy', async () => {
+    const readImage = vi.fn().mockRejectedValueOnce(new GeminiError('transient', 'ব্যস্ত')).mockResolvedValueOnce(broken).mockResolvedValueOnce(good);
+    expect((await run(readImage)).questions).toHaveLength(1);
+  });
+
+  it('does not get a third', async () => {
+    const readImage = vi.fn().mockResolvedValue(broken);
+    expect((await run(readImage)).pages[0]).toMatchObject({ status: 'failed' });
+    expect(readImage).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a busy AI service', () => {
+  const busyRun = async (retry_count: number) => {
+    const { state, repository } = createFakeRepository();
+    Object.assign(state.pages[0]!, { retry_count });
+    const readImage = vi.fn().mockRejectedValue(new GeminiError('transient', 'ব্যস্ত'));
+    const now = new Date('2026-12-26T06:00:00Z');
+    await new ImportRunner({ repository: () => repository, readImage, now: () => now, wait: async () => undefined } as never).run('imp');
+    return state;
+  };
+
+  it('puts the page off for ten minutes', async () => {
+    const state = await busyRun(0);
+    expect(state.pages[0]).toMatchObject({ status: 'pending', retry_count: 1 });
+    expect(state.imp.paused_until).toBe('2026-12-26T06:10:00.000Z');
+  });
+
+  it('waits longer each time', async () => {
+    expect((await busyRun(2)).imp.paused_until).toBe('2026-12-26T06:40:00.000Z');
+  });
+
+  it('gives up on a page that was put off too often', async () => {
+    expect((await busyRun(5)).pages[0]).toMatchObject({ status: 'failed' });
+  });
+});
+
 describe('ImportRunner', () => {
   const setup = (readImage: () => Promise<{ text: string; inputTokens: number; outputTokens: number }>, pages = 2) => {
     const fake = createFakeRepository({}, pages);

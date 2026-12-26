@@ -23,6 +23,11 @@ backend/.env
 backend/.env.local
 backend/.env.*.local
 
+# Photos of book pages belong to their publishers; keep them and what was typed from them local
+backend/benchmark/fixtures/*
+!backend/benchmark/fixtures/.gitkeep
+backend/benchmark/report.md
+
 # Testing & coverage
 coverage/
 frontend/playwright-report/

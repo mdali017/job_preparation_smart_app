@@ -6,10 +6,10 @@ export const progressApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getProgress: builder.query<ProgressReport, void>({
       async queryFn() {
-        const { data, error } = await createClient().rpc('progress_report', {});
+        const { data } = await createClient().rpc('progress_report', {});
         return data
           ? { data }
-          : { error: { status: 400, data: error?.message ?? 'অগ্রগতি লোড করা যায়নি।' } };
+          : { error: { status: 400, data: 'অগ্রগতি লোড করা যায়নি। আবার চেষ্টা করুন।' } };
       },
       providesTags: ['Progress'],
       keepUnusedDataFor: 0,

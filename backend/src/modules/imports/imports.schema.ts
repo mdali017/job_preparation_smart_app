@@ -84,6 +84,16 @@ const looseAnswerSchema = z.object({
   printed_page_no: looseInt,
 });
 
+const TURNS = [0, 90, 180, 270] as const;
+
+/** Only the direction, for an answer that says the photo is not upright. */
+export const pageTurnSchema = z.object({
+  turn_needed: z.coerce
+    .number()
+    .refine((turn): turn is (typeof TURNS)[number] => (TURNS as readonly number[]).includes(turn))
+    .catch(0),
+});
+
 export const pageExtractionSchema = z.object({
   page_type: z.enum(['notes', 'questions', 'answer_key', 'other']).catch('other'),
   printed_page_no: looseInt,
@@ -95,7 +105,7 @@ export const pageExtractionSchema = z.object({
     .default([])
     .transform((rows) =>
       rows.flatMap((r) =>
-        r.q_no !== null && r.option !== null
+        r.q_no !== null && r.q_no > 0 && r.option !== null
           ? [{ q_no: r.q_no, option: r.option, printed_page_no: r.printed_page_no }]
           : []
       )

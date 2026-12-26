@@ -1,5 +1,6 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../core/errors/AppError.js';
+import { databaseError } from '../../core/errors/databaseError.js';
 import type { PlanFilter } from '../focus-plans/index.js';
 import type { PoolQuestion, TaskAnswer, TaskRow } from './daily-tasks.types.js';
 
@@ -8,7 +9,7 @@ const TASK_COLUMNS = 'id, task_date, study_plan_id, question_ids, is_completed';
 const MAX_STREAK_ROWS = 400;
 
 function check(error: PostgrestError | null): void {
-  if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+  if (error) throw databaseError(error);
 }
 
 /** Uses the learner's own client, so row level security limits it to their tasks. */

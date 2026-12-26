@@ -31,6 +31,8 @@ interface ChosenPage {
   file: File;
   preview: string;
   rotation: Rotation;
+  /** Wider than high, which for a page usually means it was photographed sideways. */
+  isWide?: boolean;
 }
 
 const SOURCE_TYPES: Array<{ value: ImportSourceType; label: string; hint: string }> = [
@@ -306,6 +308,12 @@ export function NewImportForm() {
           />
         </label>
 
+        {pages.some((page) => page.isWide && page.rotation % 180 === 0) ? (
+          <p className="rounded-lg bg-[var(--color-warning-bg)] px-3 py-2.5 text-sm text-[var(--color-warning)]">
+            কোনো কোনো ছবি কাত মনে হচ্ছে। ঘোরানোর বোতাম চেপে লেখা সোজা করে নিন, নইলে ভুল পড়া হতে
+            পারে।
+          </p>
+        ) : null}
         {pages.length > 0 ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {pages.map((page, index) => (
@@ -318,6 +326,12 @@ export function NewImportForm() {
                   <img
                     src={page.preview}
                     alt={`পাতা ${toBanglaNumber(index + 1)}: ${page.file.name}`}
+                    onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+                      if (naturalWidth <= naturalHeight || page.isWide) return;
+                      setPages((prev) =>
+                        prev.map((p) => (p.key === page.key ? { ...p, isWide: true } : p))
+                      );
+                    }}
                     style={{ transform: `rotate(${page.rotation}deg)` }}
                     className="max-h-full max-w-full object-contain"
                   />

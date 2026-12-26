@@ -1,5 +1,6 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../core/errors/AppError.js';
+import { databaseError } from '../../core/errors/databaseError.js';
 import type { SubjectWeight, TestFilter, TestMode } from './tests.types.js';
 
 const TOO_MANY = '54000';
@@ -8,7 +9,7 @@ function check(error: PostgrestError | null): void {
   if (error?.code === TOO_MANY) {
     throw new AppError('আজ অনেকগুলো টেস্ট বানিয়েছেন। কাল আবার চেষ্টা করুন।', 429, 'TOO_MANY_REQUESTS');
   }
-  if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+  if (error) throw databaseError(error);
 }
 
 const filterArgs = (filter: TestFilter) => ({

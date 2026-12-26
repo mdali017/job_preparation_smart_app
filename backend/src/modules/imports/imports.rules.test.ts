@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { judgeDuplicate, type DuplicateCandidate } from './duplicateRules.js';
-import { mergeAppearances, paperAppearance, resolveExamTag } from './examLabels.js';
+import {
+  mergeAppearances,
+  mergeSessions,
+  paperAppearance,
+  resolveExamTag,
+} from './examLabels.js';
 import { createImportSchema } from './imports.schema.js';
 import { matchLooseAnswers, questionsOfSection } from './pageLinks.js';
 import { expandYear, findQuestionProblem } from './pageProcessor.js';
@@ -241,5 +246,17 @@ describe('input checks', () => {
     for (const source_type of ['question_paper', 'book_page']) {
       expect(createImportSchema.safeParse({ ...base, source_type }).success).toBe(false);
     }
+  });
+});
+
+describe('mergeSessions', () => {
+  it('counts a session read as two years once', () => {
+    const tags = [
+      { label: 'রাজশাহী বিশ্ববিদ্যালয় (এ ইউনিট)', year: 2017 },
+      { label: 'রাজশাহী বিশ্ববিদ্যালয় (এ ইউনিট)', year: 2018 },
+      { label: 'ঢাকা বিশ্ববিদ্যালয়', year: 2018 },
+      { label: 'ঢাকা বিশ্ববিদ্যালয়', year: null },
+    ];
+    expect(mergeSessions(tags).map((t) => t.year)).toEqual([2017, 2018, null]);
   });
 });

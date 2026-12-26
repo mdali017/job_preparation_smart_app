@@ -43,6 +43,21 @@ export function resolveExamTag(
   };
 }
 
+/** "২০১৭-১৮" is one exam, but is sometimes read as one in 2017 and another in 2018. */
+export function mergeSessions<T extends { label: string; year: number | null }>(
+  tags: readonly T[]
+): T[] {
+  return tags.filter(
+    (tag) =>
+      tag.year === null ||
+      !tags.some(
+        (other) =>
+          other.year === tag.year! - 1 &&
+          normalizeQuestionSegment(other.label) === normalizeQuestionSegment(tag.label)
+      )
+  );
+}
+
 /** The appearance every question of a full question paper gets from the upload form. */
 export function paperAppearance(
   imp: Pick<ImportDto, 'exam_id' | 'exam_edition_id' | 'edition_number' | 'year' | 'title'>,

@@ -14,9 +14,8 @@ import type { SendResult } from '../utils/answerSync';
 
 const LIST_LIMIT = 50;
 
-const failed = (message: string | undefined, fallback: string) => ({
-  error: { status: 400, data: message ?? fallback },
-});
+/** The database's own words are for developers; learners get a sentence they can act on. */
+const failed = (message: string) => ({ error: { status: 400, data: message } });
 
 /** Sends answers straight to the database function; timing needs the raw round trip. */
 export async function saveTestAnswers(
@@ -52,10 +51,10 @@ export const testsApi = baseApi.injectEndpoints({
 
     createMistakesTest: builder.mutation<{ id: string }, string>({
       async queryFn(testId) {
-        const { data, error } = await createClient().rpc('create_mistakes_test', {
+        const { data } = await createClient().rpc('create_mistakes_test', {
           p_test_id: testId,
         });
-        return data ? { data: { id: data } } : failed(error?.message, 'টেস্ট বানানো যায়নি।');
+        return data ? { data: { id: data } } : failed('টেস্ট বানানো যায়নি।');
       },
       invalidatesTags: ['Tests'],
     }),
@@ -68,7 +67,7 @@ export const testsApi = baseApi.injectEndpoints({
           .select('id, title, mode, status, total_questions, created_at')
           .order('created_at', { ascending: false })
           .limit(LIST_LIMIT);
-        if (tests.error) return failed(tests.error.message, 'টেস্টগুলো লোড করা যায়নি।');
+        if (tests.error) return failed('টেস্টগুলো লোড করা যায়নি।');
         const results = await supabase
           .from('test_results')
           .select('test_id, final_score')
@@ -83,8 +82,8 @@ export const testsApi = baseApi.injectEndpoints({
 
     getTestState: builder.query<TestState, string>({
       async queryFn(testId) {
-        const { data, error } = await createClient().rpc('get_test_state', { p_test_id: testId });
-        return data ? { data } : failed(error?.message, 'টেস্টটি পাওয়া যায়নি।');
+        const { data } = await createClient().rpc('get_test_state', { p_test_id: testId });
+        return data ? { data } : failed('টেস্টটি পাওয়া যায়নি।');
       },
       // Another device may have moved the test on.
       keepUnusedDataFor: 0,
@@ -96,7 +95,7 @@ export const testsApi = baseApi.injectEndpoints({
           p_test_id: testId,
           p_numbers: numbers,
         });
-        return error ? failed(error.message, 'প্রশ্নগুলো লোড করা যায়নি।') : { data };
+        return error ? failed('প্রশ্নগুলো লোড করা যায়নি।') : { data };
       },
       keepUnusedDataFor: 3600,
     }),
@@ -104,7 +103,7 @@ export const testsApi = baseApi.injectEndpoints({
     submitTest: builder.mutation<null, string>({
       async queryFn(testId) {
         const { error } = await createClient().rpc('submit_test', { p_test_id: testId });
-        return error ? failed(error.message, 'জমা দেওয়া যায়নি।') : { data: null };
+        return error ? failed('জমা দেওয়া যায়নি।') : { data: null };
       },
       invalidatesTags: ['Tests', 'Progress'],
     }),

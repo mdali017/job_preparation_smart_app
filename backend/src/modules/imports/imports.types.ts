@@ -47,6 +47,8 @@ export interface ImportPageDto {
   loose_answers: LooseAnswer[];
   issues: string[];
   error_message: string | null;
+  /** How often reading was put off because the AI service was busy. */
+  retry_count: number;
 }
 
 export interface ImportPageWithOutput extends ImportPageDto {

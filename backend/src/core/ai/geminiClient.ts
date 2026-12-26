@@ -1,7 +1,8 @@
 import { env } from '../config/env.js';
 import { logger } from '../logger/logger.js';
 
-const REQUEST_TIMEOUT_MS = 120_000;
+/** A full page takes 45 to 90 seconds, and longer when the service is busy. */
+const REQUEST_TIMEOUT_MS = 180_000;
 
 export type GeminiErrorKind = 'not_configured' | 'invalid_key' | 'daily_quota' | 'rate_limit' | 'transient' | 'bad_request';
 
@@ -66,7 +67,7 @@ interface PageImage {
 
 type InputPart =
   | { type: 'text'; text: string }
-  | { type: 'image'; data: string; mime_type: string };
+  | { type: 'image'; data: string; mime_type: string; resolution: 'ultra_high' };
 
 export function readImageWithGemini(
   prompt: string,
@@ -75,7 +76,13 @@ export function readImageWithGemini(
 ): Promise<GeminiResult> {
   const input: InputPart[] = [
     { type: 'text', text: prompt },
-    { type: 'image', data: image.base64, mime_type: image.mimeType },
+    // Exam names and years are printed very small; the default sees half the detail.
+    {
+      type: 'image',
+      data: image.base64,
+      mime_type: image.mimeType,
+      resolution: 'ultra_high',
+    },
   ];
   return askForJson(input, fetchImpl);
 }
@@ -97,10 +104,19 @@ async function askForJson(input: InputPart[], fetchImpl: typeof fetch): Promise<
   try {
     return await requestJson(model, input, fetchImpl);
   } catch (error) {
-    const overloaded = error instanceof GeminiError && error.kind === 'transient';
-    if (!overloaded || !fallback || fallback === model) throw error;
-    logger.warn('Gemini model did not respond, trying the fallback', { model, fallback });
-    return requestJson(fallback, input, fetchImpl);
+    // Google counts the free daily limit per model, so the fallback has its own.
+    const kind = error instanceof GeminiError ? error.kind : null;
+    if (!(kind === 'transient' || kind === 'daily_quota') || !fallback || fallback === model) {
+      throw error;
+    }
+    logger.warn('Gemini model gave no answer, trying the fallback', { model, fallback, kind });
+    try {
+      return await requestJson(fallback, input, fetchImpl);
+    } catch (second) {
+      // A busy main model may be back in minutes; the fallback's used-up day is not the reason to wait.
+      const usedUp = second instanceof GeminiError && second.kind === 'daily_quota';
+      throw usedUp ? error : second;
+    }
   }
 }
 
@@ -143,7 +159,9 @@ async function requestJson(
   return {
     text,
     inputTokens: Number(usage.total_input_tokens) || 0,
-    outputTokens: Number(usage.total_output_tokens) || 0,
+    // Thinking is billed as output but counted apart from it.
+    outputTokens:
+      (Number(usage.total_output_tokens) || 0) + (Number(usage.total_thought_tokens) || 0),
     model,
   };
 }

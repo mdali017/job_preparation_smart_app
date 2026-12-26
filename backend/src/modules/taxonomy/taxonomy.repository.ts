@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { env, isSupabaseConfigured } from '../../core/config/env.js';
 import { createUserSupabaseClient } from '../../core/database/supabaseClient.js';
 import { AppError } from '../../core/errors/AppError.js';
+import { databaseError } from '../../core/errors/databaseError.js';
 import type {
   CreateExamInput,
   CreateSubjectInput,
@@ -49,7 +50,7 @@ export class TaxonomyRepository {
 
     const firstError = examsRes.error || subjectsRes.error || topicsRes.error || syllabiRes.error;
     if (firstError) {
-      throw new AppError(firstError.message, 500, 'INTERNAL_ERROR');
+      throw databaseError(firstError);
     }
 
     return {
@@ -69,7 +70,7 @@ export class TaxonomyRepository {
       .single();
 
     if (error || !data) {
-      throw new AppError(error?.message ?? 'পরীক্ষা তৈরি করা যায়নি', 400, 'BAD_REQUEST');
+      throw databaseError(error, 'পরীক্ষা তৈরি করা যায়নি');
     }
     return data as ExamDto;
   }
@@ -84,7 +85,7 @@ export class TaxonomyRepository {
       .single();
 
     if (error || !data) {
-      throw new AppError(error?.message ?? 'পরীক্ষা আপডেট করা যায়নি', 400, 'BAD_REQUEST');
+      throw databaseError(error, 'পরীক্ষা আপডেট করা যায়নি');
     }
     return data as ExamDto;
   }
@@ -112,7 +113,7 @@ export class TaxonomyRepository {
     const client = createUserSupabaseClient(accessToken);
     const { error } = await client.from('exams').delete().eq('id', id);
     if (error) {
-      throw new AppError(error.message, 400, 'BAD_REQUEST');
+      throw databaseError(error);
     }
   }
 
@@ -128,7 +129,7 @@ export class TaxonomyRepository {
       .single();
 
     if (error || !data) {
-      throw new AppError(error?.message ?? 'সাবজেক্ট তৈরি করা যায়নি', 400, 'BAD_REQUEST');
+      throw databaseError(error, 'সাবজেক্ট তৈরি করা যায়নি');
     }
     return data as SubjectDto;
   }
@@ -143,7 +144,7 @@ export class TaxonomyRepository {
       .single();
 
     if (error || !data) {
-      throw new AppError(error?.message ?? 'সাবজেক্ট আপডেট করা যায়নি', 400, 'BAD_REQUEST');
+      throw databaseError(error, 'সাবজেক্ট আপডেট করা যায়নি');
     }
     return data as SubjectDto;
   }
@@ -179,7 +180,7 @@ export class TaxonomyRepository {
     const client = createUserSupabaseClient(accessToken);
     const { error } = await client.from('subjects').delete().eq('id', id);
     if (error) {
-      throw new AppError(error.message, 400, 'BAD_REQUEST');
+      throw databaseError(error);
     }
   }
 
@@ -195,7 +196,7 @@ export class TaxonomyRepository {
       throw new AppError('এই নামের টপিক আগে থেকেই আছে।', 409, 'CONFLICT');
     }
     if (error || !data) {
-      throw new AppError(error?.message ?? 'টপিক তৈরি করা যায়নি', 400, 'BAD_REQUEST');
+      throw databaseError(error, 'টপিক তৈরি করা যায়নি');
     }
     return data as TopicDto;
   }
@@ -213,7 +214,7 @@ export class TaxonomyRepository {
       throw new AppError('এই নামের টপিক আগে থেকেই আছে।', 409, 'CONFLICT');
     }
     if (error || !data) {
-      throw new AppError(error?.message ?? 'টপিক আপডেট করা যায়নি', 400, 'BAD_REQUEST');
+      throw databaseError(error, 'টপিক আপডেট করা যায়নি');
     }
     return data as TopicDto;
   }
@@ -227,7 +228,7 @@ export class TaxonomyRepository {
           .update({ sort_order: item.sort_order })
           .eq('id', item.id);
         if (error) {
-          throw new AppError(error.message, 400, 'BAD_REQUEST');
+          throw databaseError(error);
         }
       })
     );
@@ -242,7 +243,7 @@ export class TaxonomyRepository {
           .update({ sort_order: item.sort_order })
           .eq('id', item.id);
         if (error) {
-          throw new AppError(error.message, 400, 'BAD_REQUEST');
+          throw databaseError(error);
         }
       })
     );
@@ -274,7 +275,7 @@ export class TaxonomyRepository {
     const client = createUserSupabaseClient(accessToken);
     const { error } = await client.from('topics').delete().eq('id', id);
     if (error) {
-      throw new AppError(error.message, 400, 'BAD_REQUEST');
+      throw databaseError(error);
     }
   }
 
@@ -287,7 +288,7 @@ export class TaxonomyRepository {
       .single();
 
     if (error || !data) {
-      throw new AppError(error?.message ?? 'সিলেবাস সংরক্ষণ করা যায়নি', 400, 'BAD_REQUEST');
+      throw databaseError(error, 'সিলেবাস সংরক্ষণ করা যায়নি');
     }
     return data as ExamSyllabusDto;
   }
@@ -296,7 +297,7 @@ export class TaxonomyRepository {
     const client = createUserSupabaseClient(accessToken);
     const { error } = await client.from('exam_syllabi').delete().eq('id', id);
     if (error) {
-      throw new AppError(error.message, 400, 'BAD_REQUEST');
+      throw databaseError(error);
     }
   }
 }

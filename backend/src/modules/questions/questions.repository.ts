@@ -1,5 +1,6 @@
 import { createUserSupabaseClient } from '../../core/database/supabaseClient.js';
 import { AppError } from '../../core/errors/AppError.js';
+import { databaseError } from '../../core/errors/databaseError.js';
 import type {
   QuestionAppearanceDto,
   QuestionAppearanceInput,
@@ -30,7 +31,7 @@ export class QuestionsRepository {
         .select('question_id')
         .eq('exam_id', filters.examId);
       if (appErr) {
-        throw new AppError(appErr.message, 400, 'BAD_REQUEST');
+        throw databaseError(appErr);
       }
       examQuestionIds = Array.from(new Set((appRows ?? []).map((r) => r.question_id as string)));
       if (examQuestionIds.length === 0) {
@@ -76,7 +77,7 @@ export class QuestionsRepository {
 
     const { data, count, error } = await query;
     if (error) {
-      throw new AppError(error.message, 400, 'BAD_REQUEST');
+      throw databaseError(error);
     }
 
     const rows = (data ?? []) as QuestionDto[];
@@ -115,7 +116,7 @@ export class QuestionsRepository {
       .order('year', { ascending: false });
 
     if (error) {
-      throw new AppError(error.message, 400, 'BAD_REQUEST');
+      throw databaseError(error);
     }
 
     return (data ?? []) as QuestionAppearanceDto[];
@@ -131,7 +132,7 @@ export class QuestionsRepository {
       .limit(50);
 
     if (error) {
-      throw new AppError(error.message, 400, 'BAD_REQUEST');
+      throw databaseError(error);
     }
 
     return (data ?? []) as QuestionAuditLogDto[];
@@ -166,7 +167,7 @@ export class QuestionsRepository {
       .single();
 
     if (error || !data) {
-      throw new AppError(error?.message ?? 'প্রশ্ন সংরক্ষণ করা যায়নি', 400, 'BAD_REQUEST');
+      throw databaseError(error, 'প্রশ্ন সংরক্ষণ করা যায়নি');
     }
 
     return data as QuestionDto;
@@ -202,7 +203,7 @@ export class QuestionsRepository {
       .single();
 
     if (error || !data) {
-      throw new AppError(error?.message ?? 'প্রশ্ন আপডেট করা যায়নি', 400, 'BAD_REQUEST');
+      throw databaseError(error, 'প্রশ্ন আপডেট করা যায়নি');
     }
 
     return data as QuestionDto;
@@ -249,7 +250,7 @@ export class QuestionsRepository {
     const client = createUserSupabaseClient(accessToken);
     const { error } = await client.from('question_audit_log').insert(entry);
     if (error) {
-      throw new AppError(error.message, 400, 'BAD_REQUEST');
+      throw databaseError(error);
     }
   }
 }

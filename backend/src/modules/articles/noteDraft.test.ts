@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { GeminiError } from '../../core/ai/geminiClient.js';
 import type { ArticlesRepository } from './articles.repository.js';
 import { ArticlesService } from './articles.service.js';
-import { buildDraftPrompt, parseDraft } from './noteDraft.js';
+import { answerForDraft, buildDraftPrompt, parseDraft } from './noteDraft.js';
 
 const source = { question_text: 'সন্ধি কত প্রকার?', answer: '৩ প্রকার', explanation: 'স্বর, ব্যঞ্জন ও বিসর্গ', exam_count: 4 };
 const answer = (blocks: object[]) => JSON.stringify({ summary: 'সন্ধির **সার**', blocks });
@@ -62,5 +62,20 @@ describe('AI note drafts', () => {
       throw new GeminiError('daily_quota', 'সীমা শেষ');
     };
     await expect(serviceWith([source], write).draft(actor, 't')).rejects.toMatchObject({ statusCode: 503, message: 'সীমা শেষ' });
+  });
+});
+
+describe('answerForDraft', () => {
+  it('names the options behind an answer that only points at them', () => {
+    expect(answerForDraft(['রোবোটিক্স', 'ন্যানোটেকনোলজি', 'বিগ ডেটা', 'ওপরের সবগুলো'], 'd')).toBe(
+      'ওপরের সবগুলো (রোবোটিক্স, ন্যানোটেকনোলজি, বিগ ডেটা)'
+    );
+    expect(answerForDraft(['ক', 'খ', 'গ', 'কোনোটিই নয়'], 'd')).toBe('কোনোটিই নয় (none of: ক, খ, গ)');
+  });
+
+  it('leaves every other answer alone', () => {
+    expect(answerForDraft(['জেমস ওয়াট', 'সব দেশ', 'গ', 'ঘ'], 'a')).toBe('জেমস ওয়াট');
+    expect(answerForDraft(['জেমস ওয়াট', 'সব দেশ', 'গ', 'ঘ'], 'b')).toBe('সব দেশ');
+    expect(answerForDraft(['ক', 'খ', 'গ', 'ঘ'], null)).toBe('');
   });
 });

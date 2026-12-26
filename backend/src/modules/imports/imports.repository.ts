@@ -1,8 +1,10 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../core/errors/AppError.js';
+import { databaseError } from '../../core/errors/databaseError.js';
 import type { NoteBlock } from '../articles/index.js';
 import type { OptionKey } from '../questions/index.js';
 import type { CreateImportInput, ExtractedQuestion, PageExtraction } from './imports.schema.js';
+import type { PageImage } from './pageImage.js';
 import type {
   AppearanceDraft,
   AppearanceRow,
@@ -21,7 +23,7 @@ import type {
 const IMPORT_COLUMNS =
   'id, source_type, title, exam_id, exam_edition_id, edition_number, year, default_subject_id, default_topic_id, status, total_pages, done_pages, failed_pages, paused_until, error_message, token_usage, uploaded_by, created_at';
 const PAGE_COLUMNS =
-  'id, import_id, page_no, image_path, original_name, page_type, status, extraction_method, printed_page_no, loose_answers, issues, error_message';
+  'id, import_id, page_no, image_path, original_name, page_type, status, extraction_method, printed_page_no, loose_answers, issues, error_message, retry_count';
 const QUESTION_COLUMNS =
   'id, subject_id, topic_id, question_text, options, correct_option, explanation, status, answer_verified, confidence, needs_duplicate_review, conflict_with_question_id, source_page_no, source_q_no';
 const APPEARANCE_COLUMNS =
@@ -36,7 +38,7 @@ const JPEG_START = Buffer.from([0xff, 0xd8, 0xff]);
 const PNG_START = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
 function check(error: PostgrestError | null): void {
-  if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+  if (error) throw databaseError(error);
 }
 
 /**
@@ -175,7 +177,11 @@ export class ImportsRepository {
 
   async setPageStatus(
     pageId: string,
-    values: { status: ImportPageDto['status']; error_message?: string | null }
+    values: {
+      status: ImportPageDto['status'];
+      error_message?: string | null;
+      retry_count?: number;
+    }
   ): Promise<void> {
     const { error } = await this.db.from('import_pages').update(values).eq('id', pageId);
     check(error);
@@ -245,7 +251,7 @@ export class ImportsRepository {
   }
 
   // Storage --------------------------------------------------------------------
-  async downloadImage(path: string): Promise<{ base64: string; mimeType: string }> {
+  async downloadImage(path: string): Promise<PageImage> {
     const { data, error } = await this.db.storage.from(BUCKET).download(path);
     if (error || !data) {
       throw new AppError('পাতার ছবিটি স্টোরেজে পাওয়া যায়নি', 404, 'NOT_FOUND');
@@ -261,18 +267,29 @@ export class ImportsRepository {
     return { base64: bytes.toString('base64'), mimeType };
   }
 
+  /** The review screen shows the same upright photo the AI has read. */
+  async replaceImage(path: string, image: PageImage): Promise<void> {
+    const { error } = await this.db.storage
+      .from(BUCKET)
+      .upload(path, Buffer.from(image.base64, 'base64'), {
+        contentType: image.mimeType,
+        upsert: true,
+      });
+    if (error) throw new AppError('ঘোরানো ছবিটি রাখা যায়নি', 400, 'BAD_REQUEST');
+  }
+
   async listStoredFiles(importId: string): Promise<Set<string>> {
     const { data, error } = await this.db.storage
       .from(BUCKET)
       .list(`imports/${importId}`, { limit: 200 });
-    if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+    if (error) throw databaseError(error);
     return new Set((data ?? []).map((file) => `imports/${importId}/${file.name}`));
   }
 
   async signImageUrls(paths: string[]): Promise<Map<string, string>> {
     if (paths.length === 0) return new Map();
     const { data, error } = await this.db.storage.from(BUCKET).createSignedUrls(paths, 60 * 60);
-    if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+    if (error) throw databaseError(error);
     return new Map(
       (data ?? []).flatMap((row) => (row.path && row.signedUrl ? [[row.path, row.signedUrl]] : []))
     );

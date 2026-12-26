@@ -9,6 +9,18 @@ export const MAX_DRAFT_SOURCES = 60;
 
 const UNKNOWN_SOURCE = 'এই অংশটি কোন প্রশ্ন থেকে এসেছে জানা যায়নি। মিলিয়ে দেখুন।';
 
+/** "সবগুলো" or "কোনোটিই নয়" says nothing without the options it speaks about. */
+export function answerForDraft(options: readonly string[], correctOption: string | null): string {
+  const index = 'abcd'.indexOf(correctOption ?? '-');
+  const answer = options[index] ?? '';
+  const others = options.filter((option, i) => i !== index && option.trim()).join(', ');
+  if (/সব\s?(গুলো|গুলি|কটি|ক'টি|ই)|সব$|all of/i.test(answer)) return `${answer} (${others})`;
+  if (/(কোনোটি|কোনটি|একটি)(ই|ও)?\s?(নয়|নয়|না)|none of/i.test(answer)) {
+    return `${answer} (none of: ${others})`;
+  }
+  return answer;
+}
+
 export function buildDraftPrompt(topicName: string, sources: readonly DraftSource[]): string {
   const list = sources
     .map(

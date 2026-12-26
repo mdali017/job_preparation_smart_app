@@ -1,5 +1,6 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../core/errors/AppError.js';
+import { databaseError } from '../../core/errors/databaseError.js';
 import type {
   ComparableQuestion,
   DedupeThresholds,
@@ -12,7 +13,7 @@ import type {
 const NOT_FOUND = 'P0002';
 
 function check(error: PostgrestError | null): void {
-  if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+  if (error) throw databaseError(error);
 }
 
 export interface PendingEvent {

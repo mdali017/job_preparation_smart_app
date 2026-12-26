@@ -1,5 +1,6 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../core/errors/AppError.js';
+import { databaseError } from '../../core/errors/databaseError.js';
 import type {
   PlanDay,
   PlanDto,
@@ -21,7 +22,7 @@ function check(error: PostgrestError | null): void {
       'CONFLICT'
     );
   }
-  if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+  if (error) throw databaseError(error);
 }
 
 /** Uses the learner's own client, so row level security limits it to their plans. */

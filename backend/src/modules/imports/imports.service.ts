@@ -157,7 +157,11 @@ export class ImportsService {
       (p) => p.status === 'failed' || (p.page_no === pageNo && p.status === 'done')
     );
     for (const page of again) {
-      await repository.setPageStatus(page.id, { status: 'pending', error_message: null });
+      await repository.setPageStatus(page.id, {
+        status: 'pending',
+        error_message: null,
+        retry_count: 0,
+      });
     }
     if (again.length === 0 && pages.every((p) => p.status === 'done')) {
       throw new AppError('পড়ার মতো কোনো পাতা বাকি নেই।', 409, 'CONFLICT');

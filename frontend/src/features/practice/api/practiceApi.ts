@@ -37,9 +37,8 @@ export interface AnswerInput {
   sessionId: string;
 }
 
-const failed = (message: string | undefined, fallback: string) => ({
-  error: { status: 400, data: message ?? fallback },
-});
+/** The database's own words are for developers; learners get a sentence they can act on. */
+const failed = (message: string) => ({ error: { status: 400, data: message } });
 
 async function currentUserId(): Promise<string | null> {
   const { data } = await createClient().auth.getSession();
@@ -68,7 +67,7 @@ export const practiceApi = baseApi.injectEndpoints({
         ]);
         const error =
           exams.error ?? syllabi.error ?? subjects.error ?? topics.error ?? counts.error;
-        if (error) return failed(error.message, 'বিষয়গুলো লোড করা যায়নি।');
+        if (error) return failed('বিষয়গুলো লোড করা যায়নি।');
         return {
           data: {
             exams: (exams.data ?? []).map(({ id, slug, name_bn }) => ({
@@ -109,7 +108,7 @@ export const practiceApi = baseApi.injectEndpoints({
           p_after_id: pageParam?.id ?? null,
           p_limit: PAGE_SIZE + 1,
         });
-        if (error) return failed(error.message, 'প্রশ্নগুলো লোড করা যায়নি।');
+        if (error) return failed('প্রশ্নগুলো লোড করা যায়নি।');
         const rows = data.slice(0, PAGE_SIZE);
         const last = rows.at(-1);
         const history = await loadExamHistory(supabase, rows.map((q) => q.id));
@@ -145,7 +144,7 @@ export const practiceApi = baseApi.injectEndpoints({
             .in('id', ids),
           loadExamHistory(supabase, ids),
         ]);
-        if (prompts.error) return failed(prompts.error.message, 'প্রশ্নগুলো লোড করা যায়নি।');
+        if (prompts.error) return failed('প্রশ্নগুলো লোড করা যায়নি।');
         const byId = new Map(prompts.data.map((p) => [p.id, p]));
         return {
           data: ids.flatMap((id) => {
@@ -165,7 +164,7 @@ export const practiceApi = baseApi.injectEndpoints({
           .or(`question_id.eq.${questionId},related_id.eq.${questionId}`)
           .order('similarity', { ascending: false })
           .limit(5);
-        if (relations.error) return failed(relations.error.message, 'লোড করা যায়নি।');
+        if (relations.error) return failed('লোড করা যায়নি।');
         const ids = relations.data.map((r) =>
           r.question_id === questionId ? r.related_id : r.question_id
         );
@@ -174,7 +173,7 @@ export const practiceApi = baseApi.injectEndpoints({
           .from('learner_question_prompts')
           .select('id, question_text')
           .in('id', ids);
-        return error ? failed(error.message, 'লোড করা যায়নি।') : { data };
+        return error ? failed('লোড করা যায়নি।') : { data };
       },
     }),
 
@@ -191,8 +190,7 @@ export const practiceApi = baseApi.injectEndpoints({
         const result = data?.[0];
         if (result) return { data: result };
         return failed(
-          REFUSED[error?.code ?? ''],
-          'উত্তর জমা হয়নি। ইন্টারনেট দেখে আবার চাপ দিন।'
+          REFUSED[error?.code ?? ''] ?? 'উত্তর জমা হয়নি। ইন্টারনেট দেখে আবার চাপ দিন।'
         );
       },
     }),
@@ -205,7 +203,7 @@ export const practiceApi = baseApi.injectEndpoints({
           .order('created_at', { ascending: false })
           .limit(MAX_BOOKMARKS);
         return error
-          ? failed(error.message, 'বুকমার্ক লোড করা যায়নি।')
+          ? failed('বুকমার্ক লোড করা যায়নি।')
           : { data: data.map((row) => row.question_id) };
       },
       providesTags: ['Bookmarks'],
@@ -221,7 +219,7 @@ export const practiceApi = baseApi.injectEndpoints({
           : await table.delete().eq('user_id', userId).eq('question_id', questionId);
         // Already saved from another tab is what the learner wanted anyway.
         return error && error.code !== UNIQUE_VIOLATION
-          ? failed(error.message, 'বুকমার্ক করা যায়নি।')
+          ? failed('বুকমার্ক করা যায়নি।')
           : { data: null };
       },
       async onQueryStarted({ questionId, saved }, { dispatch, queryFulfilled }) {
@@ -244,7 +242,7 @@ export const practiceApi = baseApi.injectEndpoints({
         const { error } = await createClient()
           .from('reports')
           .insert({ user_id: userId, question_id: questionId, reason, note: note.trim() || null });
-        return error ? failed(error.message, 'রিপোর্ট পাঠানো যায়নি।') : { data: null };
+        return error ? failed('রিপোর্ট পাঠানো যায়নি।') : { data: null };
       },
     }),
   }),

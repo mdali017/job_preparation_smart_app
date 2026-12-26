@@ -4,7 +4,13 @@ import {
   normalizeQuestionSegment,
 } from '../questions/index.js';
 import { judgeDuplicate } from './duplicateRules.js';
-import { fillAppearance, mergeAppearances, paperAppearance, resolveExamTag } from './examLabels.js';
+import {
+  fillAppearance,
+  mergeAppearances,
+  mergeSessions,
+  paperAppearance,
+  resolveExamTag,
+} from './examLabels.js';
 import type { ImportsRepository } from './imports.repository.js';
 import { toBanglaDigits, type ExtractedQuestion, type PageExtraction } from './imports.schema.js';
 import type {
@@ -87,9 +93,9 @@ async function storeQuestion(
     imp.source_type === 'question_paper' ? paperAppearance(imp, taxonomy, question.q_no) : null;
   // Named by an editor in the upload form, against read by the AI from the page.
   const named = fromPaper ? [fromPaper] : [];
-  const read = question.exam_tags.map((tag) =>
-    resolveExamTag({ label: tag.label, year: expandYear(tag.year) }, taxonomy)
-  );
+  const read = mergeSessions(
+    question.exam_tags.map((tag) => ({ label: tag.label, year: expandYear(tag.year) }))
+  ).map((tag) => resolveExamTag(tag, taxonomy));
   const appearances = mergeAppearances([...named, ...read]);
 
   // Same wording first; only then the same meaning in other words.

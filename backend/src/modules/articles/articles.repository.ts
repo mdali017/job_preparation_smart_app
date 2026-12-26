@@ -1,5 +1,6 @@
 import { createUserSupabaseClient } from '../../core/database/supabaseClient.js';
 import { AppError } from '../../core/errors/AppError.js';
+import { databaseError } from '../../core/errors/databaseError.js';
 import type {
   ArticleDto,
   ArticleListItem,
@@ -7,6 +8,7 @@ import type {
   DraftSource,
   TopicNoteDto,
 } from './articles.types.js';
+import { answerForDraft } from './noteDraft.js';
 
 const LIST_COLUMNS = 'topic_id, one_line_summary, importance, status, updated_at';
 const ARTICLE_COLUMNS = `id, blocks, ${LIST_COLUMNS}`;
@@ -32,7 +34,7 @@ export class ArticlesRepository {
       .select('id, name_bn')
       .eq('id', topicId)
       .maybeSingle();
-    if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+    if (error) throw databaseError(error);
     if (!data) throw new AppError('টপিকটি পাওয়া যায়নি', 404, 'NOT_FOUND');
     return data;
   }
@@ -46,11 +48,11 @@ export class ArticlesRepository {
       .eq('status', 'published')
       .eq('answer_verified', true)
       .limit(300);
-    if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+    if (error) throw databaseError(error);
     return (data ?? [])
       .map((q) => ({
         question_text: q.question_text as string,
-        answer: (q.options as string[])['abcd'.indexOf(q.correct_option as string)] ?? '',
+        answer: answerForDraft(q.options as string[], q.correct_option as string | null),
         explanation: q.explanation as string | null,
         exam_count: (q.question_appearances as unknown[]).length,
       }))
@@ -64,7 +66,7 @@ export class ArticlesRepository {
       .select(LIST_COLUMNS)
       .order('updated_at', { ascending: false })
       .limit(1000);
-    if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+    if (error) throw databaseError(error);
     return data as ArticleListItem[];
   }
 
@@ -74,7 +76,7 @@ export class ArticlesRepository {
       .select(ARTICLE_COLUMNS)
       .eq('topic_id', topicId)
       .maybeSingle();
-    if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+    if (error) throw databaseError(error);
     return data as ArticleDto | null;
   }
 
@@ -97,7 +99,7 @@ export class ArticlesRepository {
       .single();
     // Someone else started this topic's note a moment earlier.
     if (error?.code === UNIQUE_VIOLATION) throw noteChangedError();
-    if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+    if (error) throw databaseError(error);
     return data as ArticleDto;
   }
 
@@ -116,7 +118,7 @@ export class ArticlesRepository {
       .eq('updated_at', baseUpdatedAt)
       .select(ARTICLE_COLUMNS)
       .maybeSingle();
-    if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
+    if (error) throw databaseError(error);
     if (!data) throw noteChangedError();
     return data as ArticleDto;
   }
