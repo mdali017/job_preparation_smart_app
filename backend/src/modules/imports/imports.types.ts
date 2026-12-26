@@ -106,6 +106,8 @@ export interface DedupeEventDto {
   decision: 'pending' | 'same_question' | 'different_question' | 'related';
   source_page_no: number | null;
   source_q_no: number | null;
+  /** Exam names the AI read for a question that is already published; an editor decides. */
+  proposed_appearances: AppearanceDraft[] | null;
 }
 
 export interface ImportDetailDto {

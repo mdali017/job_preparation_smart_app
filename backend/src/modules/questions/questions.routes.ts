@@ -9,7 +9,6 @@ export function createQuestionsRouter(): Router {
   const controller = new QuestionsController();
 
   const rateLimit = createRateLimiter({
-    keyPrefix: 'questions-admin',
     maxRequests: 120,
     windowSeconds: 60,
   });

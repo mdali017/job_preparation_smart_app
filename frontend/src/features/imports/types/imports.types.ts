@@ -1,4 +1,5 @@
 import type { NoteBlock } from '@/features/articles/types/articles.types';
+import type { ExistingNoteChoice } from '@/features/articles/types/notesAdmin.types';
 import type {
   DedupeDecision,
   DedupeMatchType,
@@ -90,6 +91,8 @@ export interface DedupeEvent {
   decision: DedupeDecision;
   source_page_no: number | null;
   source_q_no: number | null;
+  /** Exam names the AI read for a question that is already published; an editor decides. */
+  proposed_appearances: Array<Omit<ImportAppearance, 'id' | 'question_id'>> | null;
 }
 
 export interface ImportDetail {
@@ -146,4 +149,9 @@ export interface ReviewSectionPayload {
   importance: number;
   topic_id: string | null;
   blocks: NoteBlock[];
+}
+
+export interface ApproveSectionPayload extends ReviewSectionPayload {
+  /** Needed only when the topic already has a note. */
+  existing_note: ExistingNoteChoice | null;
 }

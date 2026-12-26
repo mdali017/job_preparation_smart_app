@@ -16,7 +16,7 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-primary)] text-white">
             <BookOpenCheck className="h-5 w-5" />
           </span>
-          <span className="text-base font-bold sm:text-lg">চাকরি প্রস্তুতি</span>
+          <span className="whitespace-nowrap text-base font-bold sm:text-lg">চাকরি প্রস্তুতি</span>
         </Link>
         {rightSlot ? <div className="flex items-center gap-2">{rightSlot}</div> : null}
       </div>

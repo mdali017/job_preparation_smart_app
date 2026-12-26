@@ -1,4 +1,5 @@
 import { Star } from 'lucide-react';
+import { FIELD, LABEL } from '@/components/ui/formControls';
 import { toBanglaNumber } from '@/lib/banglaNumber';
 
 /** The 1–3 stars guide books print next to a topic; nothing when there are none. */
@@ -14,5 +15,29 @@ export function Importance({ value }: { value: number }) {
         <Star key={index} aria-hidden="true" className="h-4 w-4 fill-current" />
       ))}
     </span>
+  );
+}
+
+export function ImportanceSelect({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="block">
+      <span className={LABEL}>গুরুত্ব</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className={FIELD}
+      >
+        <option value={0}>সাধারণ</option>
+        <option value={1}>★</option>
+        <option value={2}>★★</option>
+        <option value={3}>★★★</option>
+      </select>
+    </label>
   );
 }

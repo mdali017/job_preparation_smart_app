@@ -3,9 +3,10 @@
 import { useId, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useGetQuestionMetadataQuery } from '@/features/questions/api/questionsApi';
-import { useCreateTopicMutation } from '@/features/taxonomy/api/taxonomyApi';
+import { useCreateTopicMutation } from '../api/taxonomyApi';
+import { findTopicByName } from '../utils/taxonomyRules';
 import { errorText } from '@/lib/backendQuery';
-import { Button, ErrorNote, FIELD, LABEL } from './ui';
+import { Button, ErrorNote, FIELD, LABEL } from '@/components/ui/formControls';
 
 interface TopicPickerProps {
   topicId: string | null;
@@ -21,6 +22,7 @@ export function TopicPicker({ topicId, subjectId, suggestedName = '', onChange }
   const [createTopic, { isLoading }] = useCreateTopicMutation();
   const [newName, setNewName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reused, setReused] = useState<string | null>(null);
 
   const subjects = (meta?.subjects ?? []).toSorted(
     (a, b) => Number(b.id === subjectId) - Number(a.id === subjectId)
@@ -31,6 +33,13 @@ export function TopicPicker({ topicId, subjectId, suggestedName = '', onChange }
   async function handleCreate() {
     if (!newName?.trim() || !newTopicSubject) return;
     setError(null);
+    const known = findTopicByName(meta?.topics ?? [], newTopicSubject, newName);
+    if (known) {
+      setReused(known.name_bn);
+      setNewName(null);
+      onChange({ topic_id: known.id, subject_id: known.subject_id });
+      return;
+    }
     try {
       const topic = await createTopic({ subject_id: newTopicSubject, name_bn: newName }).unwrap();
       setNewName(null);
@@ -51,6 +60,7 @@ export function TopicPicker({ topicId, subjectId, suggestedName = '', onChange }
             id={id}
             value={topicId ?? ''}
             onChange={(event) => {
+              setReused(null);
               const topic = meta?.topics.find((t) => t.id === event.target.value);
               onChange({
                 topic_id: topic?.id ?? null,
@@ -75,7 +85,12 @@ export function TopicPicker({ topicId, subjectId, suggestedName = '', onChange }
           </select>
         </div>
         {newName === null ? (
-          <Button onClick={() => setNewName(suggestedName)}>
+          <Button
+            onClick={() => {
+              setReused(null);
+              setNewName(suggestedName);
+            }}
+          >
             <Plus aria-hidden="true" className="h-4 w-4" />
             নতুন
           </Button>
@@ -100,6 +115,11 @@ export function TopicPicker({ topicId, subjectId, suggestedName = '', onChange }
           </Button>
           <Button onClick={() => setNewName(null)}>বাদ দিন</Button>
         </div>
+      ) : null}
+      {reused ? (
+        <p role="status" className="text-sm text-[var(--text-secondary)]">
+          “{reused}” টপিকটি আগে থেকেই আছে, তাই সেটিই বেছে নেওয়া হলো।
+        </p>
       ) : null}
       <ErrorNote>{error}</ErrorNote>
     </div>

@@ -46,8 +46,9 @@ export class QuestionsRepository {
       .limit(limit + 1);
 
     if (filters.search) {
-      const escaped = filters.search.replace(/[%_]/g, '');
-      query = query.or(`question_text.ilike.%${escaped}%,passage.ilike.%${escaped}%`);
+      // Quoted, so that commas and brackets in the search are text and not more filters.
+      const pattern = `"%${filters.search.replace(/[%_"\\]/g, '')}%"`;
+      query = query.or(`question_text.ilike.${pattern},passage.ilike.${pattern}`);
     }
     if (examQuestionIds) {
       query = query.in('id', examQuestionIds);

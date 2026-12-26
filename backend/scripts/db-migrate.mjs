@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,18 +52,74 @@ function parsePostgresConfig(rawUrl) {
 
   const isLocal = host === 'localhost' || host === '127.0.0.1';
 
+  // With the certificate the script knows it is really talking to Supabase before it sends
+  // the owner's password. Without one that cannot be checked, so CI refuses to go on.
+  const given = process.env.DATABASE_CA_CERT?.trim();
+  const ca = given && !given.startsWith('-----BEGIN') ? readFileSync(given, 'utf8') : given;
+  if (!isLocal && !ca) {
+    const advice = 'DATABASE_CA_CERT is not set, so the database server cannot be verified.';
+    if (process.env.CI) throw new Error(advice);
+    console.warn(`Warning: ${advice} Use a network you trust. See docs/deploy.md, step 2.`);
+  }
+
   return {
     host,
     port,
     user,
     password,
     database: dbName,
-    ssl: isLocal ? false : { rejectUnauthorized: false },
+    ssl: isLocal ? false : ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false },
   };
+}
+
+/**
+ * Runs all pending migrations in one transaction and rolls it back, so a mistake shows up
+ * without changing anything. Tables are locked meanwhile, so keep it to a quiet hour.
+ */
+async function checkPending() {
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  if (!databaseUrl) throw new Error('DATABASE_URL is missing in backend/.env');
+  const client = new Client(parsePostgresConfig(databaseUrl));
+  await client.connect();
+  try {
+    const known = await client.query(`SELECT to_regclass('public._schema_migrations') AS name`);
+    const applied = known.rows[0].name
+      ? (await client.query('SELECT filename FROM public._schema_migrations')).rows.map((r) => r.filename)
+      : [];
+    const pending = (await fs.readdir(migrationsDir))
+      .filter((name) => name.endsWith('.sql') && !applied.includes(name))
+      .sort();
+    if (pending.length === 0) {
+      console.log('Dry run: nothing to apply.');
+      return;
+    }
+    await client.query('BEGIN');
+    try {
+      if (!known.rows[0].name) {
+        await client.query('CREATE TABLE public._schema_migrations (filename text PRIMARY KEY)');
+      }
+      await client.query(`SET LOCAL lock_timeout = '5s'`);
+      for (const file of pending) {
+        try {
+          await client.query(await fs.readFile(path.join(migrationsDir, file), 'utf8'));
+          console.log(`Dry run, works: ${file}`);
+        } catch (err) {
+          throw new Error(`Dry run failed in ${file}: ${err instanceof Error ? err.message : err}`);
+        }
+      }
+    } finally {
+      await client.query('ROLLBACK');
+    }
+    console.log(`Dry run finished: ${pending.length} to apply, nothing was changed.`);
+  } finally {
+    await client.end();
+  }
 }
 
 async function main() {
   const shouldSeed = process.argv.includes('--seed');
+  const dryRun = process.argv.includes('--dry-run');
+  if (dryRun) return checkPending();
   const databaseUrl = process.env.DATABASE_URL?.trim();
 
   if (!databaseUrl) {

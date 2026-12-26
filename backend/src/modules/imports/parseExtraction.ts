@@ -1,4 +1,5 @@
 import { AppError } from '../../core/errors/AppError.js';
+import { readBoldMarks } from '../articles/index.js';
 import { pageExtractionSchema, type PageExtraction } from './imports.schema.js';
 
 /** Accepts bare JSON, a ```json fence, or JSON with chat text around it. */
@@ -21,7 +22,7 @@ export function parseExtraction(raw: string): PageExtraction {
     );
   }
 
-  const parsed = pageExtractionSchema.safeParse(json);
+  const parsed = pageExtractionSchema.safeParse(readBoldMarks(json));
   if (!parsed.success) {
     const where = parsed.error.issues
       .slice(0, 5)

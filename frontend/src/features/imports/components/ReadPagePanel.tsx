@@ -9,7 +9,7 @@ import {
   useProcessImportMutation,
 } from '../api/importsApi';
 import type { ImportPage, ImportRow } from '../types/imports.types';
-import { Button, buttonClass, CARD, ErrorNote, LABEL, TEXT_AREA } from './ui';
+import { Button, buttonClass, CARD, ErrorNote, LABEL, TEXT_AREA } from '@/components/ui/formControls';
 
 interface ReadPagePanelProps {
   imp: ImportRow;

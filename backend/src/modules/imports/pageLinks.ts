@@ -1,5 +1,5 @@
 import { normalizeQuestionSegment, type OptionKey } from '../questions/index.js';
-import type { PageExtraction } from './imports.schema.js';
+import type { ExtractedQuestion, PageExtraction } from './imports.schema.js';
 import type { LooseAnswer } from './imports.types.js';
 
 interface AnswerPage {
@@ -51,15 +51,59 @@ export function matchLooseAnswers(
   });
 }
 
-interface PreviousPage {
-  printed: number | null;
-  page: number;
+interface PageNumbers {
+  page_no: number;
+  printed_page_no: number | null;
+}
+
+/** Printed order when it is known, whatever order the photos were taken in. */
+export function inReadingOrder<T extends PageNumbers>(pages: readonly T[]): T[] {
+  return [...pages].sort(
+    (a, b) => (a.printed_page_no ?? a.page_no) - (b.printed_page_no ?? b.page_no)
+  );
+}
+
+export function isNextPage(previous: PageNumbers, page: PageNumbers): boolean {
+  return page.printed_page_no !== null && previous.printed_page_no !== null
+    ? page.printed_page_no === previous.printed_page_no + 1
+    : page.page_no === previous.page_no + 1;
+}
+
+/**
+ * Puts together a question that begins at the bottom of one page and ends at the top of
+ * the next. Returns null unless the two parts add up to exactly four options.
+ */
+export function joinSplitQuestion(
+  tail: ExtractedQuestion | undefined,
+  head: ExtractedQuestion | undefined
+): ExtractedQuestion | null {
+  if (!tail || !head) return null;
+  const first = tail.options.filter((o) => o.length > 0);
+  const rest = head.options.filter((o) => o.length > 0);
+  const belongs = head.continues_previous || (head.q_no !== null && head.q_no === tail.q_no);
+  if (!belongs || !tail.question_text || first.length + rest.length !== 4 || first.length === 4) {
+    return null;
+  }
+  const repeated = normalizeQuestionSegment(tail.question_text).includes(
+    normalizeQuestionSegment(head.question_text)
+  );
+  return {
+    ...tail,
+    question_text: repeated ? tail.question_text : `${tail.question_text} ${head.question_text}`,
+    options: [...first, ...rest],
+    correct_option: head.correct_option ?? tail.correct_option,
+    explanation: head.explanation ?? tail.explanation,
+    exam_tags: [...tail.exam_tags, ...head.exam_tags],
+    has_figure: tail.has_figure || head.has_figure,
+    confidence: Math.min(tail.confidence, head.confidence),
+  };
+}
+
+interface PreviousPage extends PageNumbers {
   title: string | null;
 }
 
-interface SectionPage {
-  page_no: number;
-  printed_page_no: number | null;
+interface SectionPage extends PageNumbers {
   raw_output: Pick<PageExtraction, 'questions'> | null;
 }
 
@@ -72,14 +116,12 @@ export function questionsOfSection(
   sectionTitle: string
 ): Array<{ page_no: number; q_no: number }> {
   const wanted = normalizeQuestionSegment(sectionTitle);
-  const ordered = [...pages].sort(
-    (a, b) => (a.printed_page_no ?? a.page_no) - (b.printed_page_no ?? b.page_no)
-  );
+  const ordered = inReadingOrder(pages);
   const result: Array<{ page_no: number; q_no: number }> = [];
   let previous: PreviousPage | null = null;
 
   for (const page of ordered) {
-    let title = titleCarriedOver(previous, page);
+    let title: string | null = previous && isNextPage(previous, page) ? previous.title : null;
 
     for (const question of page.raw_output?.questions ?? []) {
       if (question.section_title) title = normalizeQuestionSegment(question.section_title);
@@ -87,18 +129,9 @@ export function questionsOfSection(
         result.push({ page_no: page.page_no, q_no: question.q_no });
       }
     }
-    previous = { printed: page.printed_page_no, page: page.page_no, title };
+    previous = { printed_page_no: page.printed_page_no, page_no: page.page_no, title };
   }
   return result;
-}
-
-function titleCarriedOver(previous: PreviousPage | null, page: SectionPage): string | null {
-  if (!previous) return null;
-  const follows =
-    page.printed_page_no !== null && previous.printed !== null
-      ? page.printed_page_no === previous.printed + 1
-      : page.page_no === previous.page + 1;
-  return follows ? previous.title : null;
 }
 
 export function findTopicByTitle<T extends { id: string; name_bn: string; name_en: string | null }>(
@@ -106,12 +139,12 @@ export function findTopicByTitle<T extends { id: string; name_bn: string; name_e
   title: string | null
 ): T | null {
   if (!title) return null;
-  const wanted = normalizeQuestionSegment(title);
+  // "শিল্প বিপ্লব" and "শিল্পবিপ্লব" are one topic, so spaces do not count.
+  const nameKey = (name: string) => normalizeQuestionSegment(name).replaceAll(' ', '');
+  const wanted = nameKey(title);
   return (
     topics.find(
-      (t) =>
-        normalizeQuestionSegment(t.name_bn) === wanted ||
-        (t.name_en !== null && normalizeQuestionSegment(t.name_en) === wanted)
+      (t) => nameKey(t.name_bn) === wanted || (t.name_en !== null && nameKey(t.name_en) === wanted)
     ) ?? null
   );
 }

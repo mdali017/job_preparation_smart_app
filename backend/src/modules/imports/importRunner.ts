@@ -3,6 +3,7 @@ import { getSupabaseAdminClient } from '../../core/database/supabaseClient.js';
 import { AppError } from '../../core/errors/AppError.js';
 import { logger } from '../../core/logger/logger.js';
 import { BoundedJobQueue } from '../../core/queue/jobQueue.js';
+import { createSemanticSearch, noSemanticIndex, type SemanticSearch } from '../dedupe/index.js';
 import { buildExtractionPrompt } from './extractionPrompt.js';
 import { ImportsRepository } from './imports.repository.js';
 import type { PageExtraction } from './imports.schema.js';
@@ -29,6 +30,7 @@ export function nextDailyReset(now: Date): Date {
 
 export interface ImportRunnerDeps {
   repository: () => ImportsRepository;
+  semantic?: () => SemanticSearch;
   readImage: typeof readImageWithGemini;
   now: () => Date;
   wait: (ms: number) => Promise<void>;
@@ -36,6 +38,7 @@ export interface ImportRunnerDeps {
 
 const defaultDeps: ImportRunnerDeps = {
   repository: () => new ImportsRepository(getSupabaseAdminClient()),
+  semantic: () => createSemanticSearch(getSupabaseAdminClient()),
   readImage: readImageWithGemini,
   now: () => new Date(),
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -91,7 +94,8 @@ export class ImportRunner {
     await repository.setPageStatus(page.id, { status: 'processing', error_message: null });
     try {
       const extraction = await this.extract(repository, imp, page);
-      await storePageExtraction(repository, imp, page, extraction, 'gemini');
+      const semantic = this.deps.semantic?.() ?? noSemanticIndex;
+      await storePageExtraction(repository, imp, page, extraction, 'gemini', semantic);
       return 'next';
     } catch (error) {
       const stop = error instanceof GeminiError ? this.stopReason(error) : null;

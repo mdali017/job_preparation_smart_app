@@ -7,15 +7,20 @@ import { useGetQuestionMetadataQuery } from '@/features/questions/api/questionsA
 import { errorText } from '@/lib/backendQuery';
 import { toBanglaNumber } from '@/lib/banglaNumber';
 import { formatBanglaTime } from '@/lib/date';
-import { useGetImportQuery, usePublishQuestionsMutation } from '../api/importsApi';
+import {
+  useDecideExamNamesMutation,
+  useGetImportQuery,
+  usePublishQuestionsMutation,
+} from '../api/importsApi';
 import type { ImportDetail, ImportPage } from '../types/imports.types';
 import { describeExam } from '@/lib/examNames';
 import { countReview, findPublishBlocker, isReading } from '../utils/reviewRules';
+import { useReviewShortcuts } from '../utils/reviewShortcuts';
 import { ImportQuestionCard } from './ImportQuestionCard';
 import { NoteSectionCard } from './NoteSectionCard';
 import { PagePhoto } from './PagePhoto';
 import { ReadPagePanel } from './ReadPagePanel';
-import { Button, CARD, ErrorNote } from './ui';
+import { Button, CARD, ErrorNote } from '@/components/ui/formControls';
 
 const POLL_MS = 5000;
 
@@ -58,9 +63,40 @@ function PageTab({
   );
 }
 
+/** The question is live already, so what the AI read about it needs a yes first. */
+function ExamNamesChoice({
+  importId,
+  eventId,
+  names,
+}: {
+  importId: string;
+  eventId: string;
+  names: string[];
+}) {
+  const [decide, { isLoading, error }] = useDecideExamNamesMutation();
+  const choose = (accept: boolean) => void decide({ importId, eventId, accept });
+  return (
+    <div className="mt-2 space-y-2 rounded-lg bg-[var(--color-warning-bg)] p-3">
+      <p className="text-sm text-[var(--color-warning)]">
+        পাতায় আরও লেখা: <span className="font-semibold">{names.join(' · ')}</span>
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={isLoading} onClick={() => choose(true)}>
+          নামগুলো যোগ করুন
+        </Button>
+        <Button disabled={isLoading} onClick={() => choose(false)}>
+          বাদ দিন
+        </Button>
+      </div>
+      <ErrorNote>{error ? errorText(error) : null}</ErrorNote>
+    </div>
+  );
+}
+
 function PageResults({ detail, page }: { detail: ImportDetail; page: ImportPage }) {
   const { data: meta } = useGetQuestionMetadataQuery();
   const [publish, publishState] = usePublishQuestionsMutation();
+  const [confirming, setConfirming] = useState(false);
   const { import: imp } = detail;
 
   const examsOf = (questionId: string) =>
@@ -101,7 +137,7 @@ function PageResults({ detail, page }: { detail: ImportDetail; page: ImportPage 
             আগে থেকেই আছে ({toBanglaNumber(known.length)}টি)
           </h2>
           <p className="text-sm text-[var(--text-secondary)]">
-            এগুলো নতুন করে যোগ হয়নি, শুধু পরীক্ষার নাম যোগ হয়েছে।
+            এগুলো নতুন করে যোগ হয়নি। AI নতুন পরীক্ষার নাম পেলে সেটি যোগ হবে আপনি রাজি হলে।
           </p>
           <ul className="mt-2 divide-y divide-[var(--border-default)]">
             {known.map((event) => (
@@ -114,6 +150,15 @@ function PageResults({ detail, page }: { detail: ImportDetail; page: ImportPage 
                   {findQuestion(event.question_id)?.question_text ?? 'প্রশ্নটি দেখুন'}
                 </Link>
                 <p className="text-[var(--text-secondary)]">{examsOf(event.question_id).join(' · ')}</p>
+                {event.proposed_appearances ? (
+                  <ExamNamesChoice
+                    importId={imp.id}
+                    eventId={event.id}
+                    names={event.proposed_appearances.map((a) =>
+                      describeExam(a, meta?.exams ?? [], meta?.editions ?? [])
+                    )}
+                  />
+                ) : null}
               </li>
             ))}
           </ul>
@@ -138,18 +183,50 @@ function PageResults({ detail, page }: { detail: ImportDetail; page: ImportPage 
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xl font-bold text-[var(--text-primary)]">প্রশ্ন</h2>
-            {ready.length > 0 ? (
+            {ready.length > 0 && !confirming ? (
               <Button
                 look="primary"
                 busy={publishState.isLoading}
-                onClick={() =>
-                  void publish({ importId: imp.id, questionIds: ready.map((q) => q.id) })
-                }
+                onClick={() => setConfirming(true)}
               >
-                মিলিয়ে দেখেছি, {toBanglaNumber(ready.length)}টি প্রকাশ করুন
+                {toBanglaNumber(ready.length)}টি একসাথে প্রকাশ করুন
               </Button>
             ) : null}
           </div>
+          {confirming && ready.length > 0 ? (
+            <div role="alertdialog" aria-label="উত্তর মিলিয়ে নিন" className={`${CARD} space-y-3`}>
+              <p className="text-base font-semibold text-[var(--text-primary)]">
+                উত্তরগুলো ছবির সাথে মেলে তো?
+              </p>
+              <ul className="space-y-1 text-base text-[var(--text-primary)]">
+                {ready.map((q) => (
+                  <li key={q.id}>
+                    {q.source_q_no === null ? '' : `${toBanglaNumber(q.source_q_no)}. `}
+                    {q.question_text}{' '}
+                    <span className="font-semibold text-[var(--color-success)]">
+                      {q.options['abcd'.indexOf(q.correct_option ?? '')]}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  look="primary"
+                  onClick={() => {
+                    setConfirming(false);
+                    void publish({ importId: imp.id, questionIds: ready.map((q) => q.id) });
+                  }}
+                >
+                  মিলেছে, {toBanglaNumber(ready.length)}টি প্রকাশ করুন
+                </Button>
+                <Button onClick={() => setConfirming(false)}>ফিরে যান</Button>
+              </div>
+            </div>
+          ) : null}
+          <p className="hidden text-sm text-[var(--text-muted)] lg:block">
+            কিবোর্ড: <kbd>J</kbd> পরের প্রশ্ন, <kbd>K</kbd> আগের প্রশ্ন, <kbd>A</kbd> প্রকাশ,{' '}
+            <kbd>E</kbd> সম্পাদনা, <kbd>S</kbd> রেখে দিন
+          </p>
           <ErrorNote>{publishState.error ? errorText(publishState.error) : null}</ErrorNote>
           {questions.map((question) => {
             const pending = pageEvents.find(
@@ -179,6 +256,7 @@ export function ImportReviewView({ importId }: { importId: string }) {
     pollingInterval: polling ? POLL_MS : 0,
   });
   const [selected, setSelected] = useState<number | null>(null);
+  useReviewShortcuts();
 
   const reading = detail ? isReading(detail.import) : false;
   if (reading !== polling) setPolling(reading);
@@ -228,12 +306,12 @@ export function ImportReviewView({ importId }: { importId: string }) {
 
       <nav aria-label="পাতা" className="flex gap-2 overflow-x-auto pb-1">
         {pages.map((p) => {
-          const { notesLeft, questionsLeft } = countReview(detail, p.page_no);
+          const { notesLeft, questionsLeft, examsLeft } = countReview(detail, p.page_no);
           return (
             <PageTab
               key={p.id}
               page={p}
-              left={notesLeft + questionsLeft}
+              left={notesLeft + questionsLeft + examsLeft}
               active={p.id === page?.id}
               onSelect={() => setSelected(p.page_no)}
             />

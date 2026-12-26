@@ -6,6 +6,7 @@ import { ImagePlus, RotateCw, Trash2 } from 'lucide-react';
 import { useGetQuestionMetadataQuery } from '@/features/questions/api/questionsApi';
 import { errorText } from '@/lib/backendQuery';
 import { toBanglaNumber } from '@/lib/banglaNumber';
+import { randomId } from '@/lib/randomId';
 import {
   uploadPageImage,
   useCreateImportMutation,
@@ -15,13 +16,15 @@ import {
 import type { ImportSourceType } from '../types/imports.types';
 import {
   findFileProblem,
+  isPdf,
   MAX_PAGES,
   pagePath,
   preparePageImage,
   turnRight,
   type Rotation,
 } from '../utils/pageImages';
-import { Button, CARD, ErrorNote, FIELD, LABEL } from './ui';
+import { pdfToImages } from '../utils/pdfPages';
+import { Button, CARD, ErrorNote, FIELD, LABEL } from '@/components/ui/formControls';
 
 interface ChosenPage {
   key: string;
@@ -61,6 +64,7 @@ export function NewImportForm() {
   const [year, setYear] = useState('');
   const [pages, setPages] = useState<ChosenPage[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
+  const [readingPdf, setReadingPdf] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const pagesRef = useRef(pages);
@@ -69,18 +73,40 @@ export function NewImportForm() {
   }, [pages]);
   useEffect(() => () => pagesRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), []);
 
-  function addFiles(files: File[]) {
+  async function addFiles(files: File[]) {
     const problems = files.flatMap((file) => findFileProblem(file) ?? []);
-    const usable = files.filter((file) => findFileProblem(file) === null);
-    const room = MAX_PAGES - pages.length;
-    if (usable.length > room) {
-      problems.push(`একবারে সর্বোচ্চ ${toBanglaNumber(MAX_PAGES)}টি ছবি দেওয়া যাবে।`);
+    const images: File[] = [];
+    let room = MAX_PAGES - pages.length;
+    let left = 0;
+    for (const file of files.filter((f) => findFileProblem(f) === null)) {
+      if (!isPdf(file)) {
+        if (room > 0) images.push(file);
+        else left += 1;
+        room -= 1;
+        continue;
+      }
+      try {
+        const pdf = await pdfToImages(file, Math.max(room, 0), (done, total) =>
+          setReadingPdf(`পিডিএফ খোলা হচ্ছে: পাতা ${toBanglaNumber(done)}/${toBanglaNumber(total)}`)
+        );
+        images.push(...pdf.images);
+        left += pdf.totalPages - pdf.images.length;
+        room -= pdf.images.length;
+      } catch (err) {
+        problems.push(errorText(err, `${file.name}: পিডিএফটি খোলা যাচ্ছে না।`));
+      }
+    }
+    setReadingPdf(null);
+    if (left > 0) {
+      problems.push(
+        `একবারে সর্বোচ্চ ${toBanglaNumber(MAX_PAGES)}টি পাতা দেওয়া যাবে। বাকি ${toBanglaNumber(left)}টি আলাদা করে দিন।`
+      );
     }
     setError(problems.join(' ') || null);
     setPages((prev) => [
       ...prev,
-      ...usable.slice(0, room).map((file) => ({
-        key: crypto.randomUUID(),
+      ...images.map((file) => ({
+        key: randomId(),
         file,
         preview: URL.createObjectURL(file),
         rotation: 0 as Rotation,
@@ -100,7 +126,7 @@ export function NewImportForm() {
     if (pages.length === 0) return setError('অন্তত একটি ছবি দিন।');
     if (isPaper && !edition && !year) return setError('কততম পরীক্ষা অথবা সাল লিখুন।');
 
-    const id = crypto.randomUUID();
+    const id = randomId();
     try {
       for (const [index, page] of pages.entries()) {
         setProgress(`ছবি ${toBanglaNumber(index + 1)}/${toBanglaNumber(pages.length)} পাঠানো হচ্ছে`);
@@ -261,17 +287,20 @@ export function NewImportForm() {
       <div className={`${CARD} space-y-4`}>
         <label className="flex min-h-[7rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] p-4 text-center focus-within:outline-2">
           <ImagePlus aria-hidden="true" className="h-6 w-6 text-[var(--color-primary)]" />
-          <span className="text-base font-semibold text-[var(--text-primary)]">ছবি বেছে নিন</span>
-          <span className="text-sm text-[var(--text-secondary)]">
-            একসাথে অনেকগুলো দেওয়া যাবে। লেখা যেন সোজা ও স্পষ্ট হয়।
+          <span className="text-base font-semibold text-[var(--text-primary)]">
+            ছবি বা PDF বেছে নিন
+          </span>
+          <span role="status" className="text-sm text-[var(--text-secondary)]">
+            {readingPdf ?? 'একসাথে অনেকগুলো দেওয়া যাবে। ভালো আলোয় সোজা করে ছবি তুলুন।'}
           </span>
           <input
             type="file"
             multiple
-            accept="image/jpeg,image/png,image/webp"
+            disabled={readingPdf !== null || progress !== null}
+            accept="image/jpeg,image/png,image/webp,application/pdf"
             className="sr-only"
             onChange={(event) => {
-              addFiles(Array.from(event.target.files ?? []));
+              void addFiles(Array.from(event.target.files ?? []));
               event.target.value = '';
             }}
           />
@@ -329,7 +358,7 @@ export function NewImportForm() {
       </div>
 
       <ErrorNote>{error}</ErrorNote>
-      <Button type="submit" look="primary" busy={progress !== null}>
+      <Button type="submit" look="primary" busy={progress !== null} disabled={readingPdf !== null}>
         {progress ?? (setup?.gemini_configured ? 'আপলোড করে পড়া শুরু করুন' : 'আপলোড করুন')}
       </Button>
     </form>

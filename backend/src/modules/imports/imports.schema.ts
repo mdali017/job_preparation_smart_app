@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { noteBlocksSchema } from '../articles/index.js';
+import { existingNoteChoiceSchema, noteBlocksSchema } from '../articles/index.js';
 
 const BANGLA_OPTION_KEYS: Record<string, 'a' | 'b' | 'c' | 'd'> = {
   ক: 'a',
@@ -41,10 +41,14 @@ const examTagSchema = z.object({
   year: looseInt,
 });
 
-export const extractedQuestionSchema = z.object({
+const questionFieldsSchema = z.object({
   q_no: looseInt,
   section_title: nullableText,
-  question_text: z.string().trim().min(1),
+  question_text: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((v) => v ?? ''),
   passage: nullableText,
   options: z.array(z.string().trim()).max(6),
   correct_option: looseOptionKey,
@@ -53,7 +57,14 @@ export const extractedQuestionSchema = z.object({
   has_figure: z.boolean().catch(false),
   exam_tags: z.array(examTagSchema).max(20).catch([]),
   confidence: z.coerce.number().min(0).max(1).catch(0.5),
+  /** The rest of a question that began on the previous page. */
+  continues_previous: z.boolean().catch(false),
 });
+
+export const extractedQuestionSchema = questionFieldsSchema.refine(
+  (q) => q.question_text.length > 0 || q.continues_previous,
+  { message: 'question_text is empty', path: ['question_text'] }
+);
 
 const extractedSectionSchema = z.object({
   title_bn: z.string().trim().min(1).max(300),
@@ -96,11 +107,11 @@ export type ExtractedQuestion = z.infer<typeof extractedQuestionSchema>;
 
 export const sourceTypeSchema = z.enum(['question_paper', 'book_page']);
 
-const nullableUuid = z.string().uuid().nullable().default(null);
+const nullableUuid = z.guid().nullable().default(null);
 
 export const createImportSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     source_type: sourceTypeSchema,
     title: z.string().trim().min(1, 'একটি নাম দিন').max(200),
     exam_id: nullableUuid,
@@ -140,7 +151,7 @@ export type CreateImportInput = z.infer<typeof createImportSchema>;
 
 export const listImportsQuerySchema = z.object({
   cursorCreatedAt: z.string().datetime({ offset: true }).optional(),
-  cursorId: z.string().uuid().optional(),
+  cursorId: z.guid().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
@@ -165,8 +176,10 @@ export const reviewQuestionSchema = z.object({
 export type ReviewQuestionInput = z.infer<typeof reviewQuestionSchema>;
 
 export const publishPageSchema = z.object({
-  question_ids: z.array(z.string().uuid()).min(1).max(120),
+  question_ids: z.array(z.guid()).min(1).max(120),
 });
+
+export const examNamesDecisionSchema = z.object({ accept: z.boolean() });
 
 export const duplicateDecisionSchema = z.object({
   decision: z.enum(['same_question', 'different_question']),
@@ -181,3 +194,10 @@ export const reviewSectionSchema = z.object({
 });
 
 export type ReviewSectionInput = z.infer<typeof reviewSectionSchema>;
+
+export const approveSectionSchema = reviewSectionSchema.extend({
+  /** Needed only when the topic already has a note. */
+  existing_note: existingNoteChoiceSchema.nullable().default(null),
+});
+
+export type ApproveSectionInput = z.infer<typeof approveSectionSchema>;

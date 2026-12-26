@@ -1,15 +1,11 @@
-import { normalizeQuestionSegment, type OptionKey } from '../questions/index.js';
+import {
+  correctAnswerText,
+  type ComparableQuestion,
+  type SimilarQuestion,
+} from '../dedupe/index.js';
+import { normalizeQuestionSegment } from '../questions/index.js';
 
-export interface ComparableQuestion {
-  question_text: string;
-  options: readonly string[];
-  correct_option: OptionKey | null;
-}
-
-export interface DuplicateCandidate extends ComparableQuestion {
-  id: string;
-  similarity: number;
-}
+export type DuplicateCandidate = SimilarQuestion;
 
 export type DuplicateVerdict =
   | { kind: 'new' }
@@ -19,13 +15,6 @@ export type DuplicateVerdict =
   | { kind: 'conflict'; candidate: DuplicateCandidate }
   /** Looks the same but is worded differently; an editor decides. */
   | { kind: 'review'; candidate: DuplicateCandidate };
-
-/** Answers are compared by text, never by letter, because option order differs by source. */
-export function correctAnswerText(question: ComparableQuestion): string | null {
-  if (!question.correct_option) return null;
-  const option = question.options['abcd'.indexOf(question.correct_option)];
-  return option ? normalizeQuestionSegment(option) : null;
-}
 
 export function judgeDuplicate(
   incoming: ComparableQuestion,

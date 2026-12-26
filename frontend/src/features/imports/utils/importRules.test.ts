@@ -1,64 +1,31 @@
-import { describe, expect, it } from 'vitest';
-import type { NoteBlock, NoteBlockType } from '@/features/articles/types/articles.types';
+import { describe, expect, it, vi } from 'vitest';
 import { readBackendError } from '@/lib/backendQuery';
 import { describeExam } from '@/lib/examNames';
+import { randomId } from '@/lib/randomId';
 import type { ImportDetail } from '../types/imports.types';
-import { BLOCK_META, blockToText, createBlock, textToBlock } from './noteText';
 import { findFileProblem, fitSize, pagePath, turnRight } from './pageImages';
 import { countReview, findPublishBlocker, isReading } from './reviewRules';
 
-describe('editing note blocks as text', () => {
-  const blocks: NoteBlock[] = [
-    ...(Object.keys(BLOCK_META) as NoteBlockType[]).map(createBlock),
-    {
-      type: 'timeline',
-      title: 'ঘটনাক্রম',
-      check_note: 'তারিখ মেলান',
-      items: [
-        { when: '১৭৮৯', title: 'বাস্তিল দুর্গের পতন', detail: 'বিপ্লবের সূচনা' },
-        { when: '১৭৯৯', title: 'সমাপ্তি', detail: null },
-      ],
-    },
-    { type: 'quote', text: 'Give me a good mother', by: 'নেপোলিয়ন', check_note: null },
-  ];
-
-  it.each(blocks.map((block) => [block.type, block] as const))(
-    'gives back the same %s block when nothing was changed',
-    (_type, block) => {
-      expect(textToBlock(block, blockToText(block))).toEqual({ block });
-    }
-  );
-
-  it('keeps the rest of a line together when the answer itself contains a bar', () => {
-    const result = textToBlock(createBlock('facts'), 'নকশাকার | বারথোল্ডি | আইফেল\n\n');
-    expect(result).toMatchObject({
-      block: { items: [{ label: 'নকশাকার', value: 'বারথোল্ডি | আইফেল' }] },
-    });
-  });
-
-  it.each([
-    ['facts', 'শুরু | ইংল্যান্ড\nশুধু লেবেল', /লাইন ২/],
-    ['timeline', '১৭৮৯', /লাইন ১/],
-    ['table', 'লেখক | গ্রন্থ\nরুশো', /লাইন ২/],
-    ['table', 'লেখক | গ্রন্থ', /সারি/],
-    ['bullets', '  \n ', /খালি/],
-  ] as const)('says what is wrong in a broken %s block', (type, text, message) => {
-    const result = textToBlock(createBlock(type), text);
-    expect('error' in result ? result.error : '').toMatch(message);
-  });
-});
-
 describe('page photos', () => {
-  it('accepts photos only', () => {
+  it('accepts photos and PDF files only', () => {
     const file = (type: string, size = 1000) => ({ name: 'x', type, size });
     expect(findFileProblem(file('image/jpeg'))).toBeNull();
-    expect(findFileProblem(file('application/pdf'))).toMatch(/JPG/);
+    expect(findFileProblem(file('application/pdf'))).toBeNull();
+    expect(findFileProblem(file('application/msword'))).toMatch(/JPG/);
     expect(findFileProblem(file('image/png', 30 * 1024 * 1024))).toMatch(/২৫/);
   });
 
   it('shrinks large photos and never enlarges small ones', () => {
     expect(fitSize(3000, 4000)).toEqual({ width: 1650, height: 2200 });
     expect(fitSize(800, 600)).toEqual({ width: 800, height: 600 });
+  });
+
+  it('makes a valid id on a phone without https', () => {
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    const ids = [randomId(), randomId()];
+    vi.unstubAllGlobals();
+    expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(ids[0]).not.toBe(ids[1]);
   });
 
   it('names files so that the backend accepts them', () => {
@@ -92,13 +59,13 @@ describe('review progress', () => {
     } as unknown as ImportDetail;
     expect(countReview(detail)).toEqual({
       notesLeft: 1,
-      questionsLeft: 2,
+      questionsLeft: 2, examsLeft: 0,
       ready: 1,
       alreadyInBank: 1,
     });
     expect(countReview(detail, 2)).toEqual({
       notesLeft: 0,
-      questionsLeft: 1,
+      questionsLeft: 1, examsLeft: 0,
       ready: 0,
       alreadyInBank: 1,
     });

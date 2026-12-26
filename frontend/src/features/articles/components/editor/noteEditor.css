@@ -1,0 +1,166 @@
+/* The page being written. Follows how NoteBlocks.tsx shows the same parts to learners. */
+.note-editor {
+  min-height: 16rem;
+  padding: 1rem;
+  font-size: 1rem;
+  line-height: 1.8;
+  color: var(--text-primary);
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.note-editor > * + * {
+  margin-top: 0.9rem;
+}
+
+.note-editor h3 {
+  border-left: 4px solid var(--color-primary);
+  padding-left: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.note-editor h4 {
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.note-editor h3,
+.note-editor h4 {
+  margin-top: 1.4rem;
+}
+
+.note-editor > :first-child {
+  margin-top: 0;
+}
+
+.note-editor strong {
+  font-weight: 700;
+}
+
+.note-editor u {
+  text-underline-offset: 4px;
+}
+
+.note-editor mark {
+  border-radius: 2px;
+  background: var(--note-highlight);
+  color: inherit;
+}
+
+.note-editor ul,
+.note-editor ol {
+  padding-left: 1.5rem;
+}
+
+.note-editor ul {
+  list-style: disc;
+}
+
+.note-editor ol {
+  list-style: bengali;
+}
+
+.note-editor li::marker {
+  color: var(--color-primary);
+}
+
+.note-editor [data-callout] {
+  border-left: 4px solid var(--color-primary);
+  border-radius: 0.5rem;
+  background: var(--color-primary-soft);
+  padding: 0.6rem 0.75rem;
+}
+
+.note-editor [data-callout='note'] {
+  border-color: var(--color-info);
+  background: var(--color-info-bg);
+}
+
+.note-editor [data-callout='warning'] {
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.note-editor blockquote {
+  border-radius: 0.5rem;
+  background: var(--bg-muted);
+  padding: 0.75rem 1rem;
+}
+
+.note-editor .note-table {
+  overflow-x: auto;
+}
+
+.note-editor table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.note-editor th,
+.note-editor td {
+  position: relative;
+  min-width: 6rem;
+  border: 1px solid var(--border-strong);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.note-editor th,
+.note-editor table[data-kind='facts'] td:first-child,
+.note-editor table[data-kind='timeline'] td:first-child {
+  background: var(--bg-muted);
+}
+
+.note-editor th {
+  font-weight: 600;
+}
+
+/* Cells picked together for a table command. */
+.note-editor .selectedCell {
+  background: var(--color-primary-tint);
+}
+
+/* Names the columns of a fact list or timeline, which have no heading row. */
+.note-editor table[data-kind='facts']::after,
+.note-editor table[data-kind='timeline']::after {
+  display: table-caption;
+  padding-bottom: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.note-editor table[data-kind='facts']::after {
+  content: 'তথ্য তালিকা: বিষয় | উত্তর';
+}
+
+.note-editor table[data-kind='timeline']::after {
+  content: 'সময়রেখা: সময় | ঘটনা | বিস্তারিত';
+}
+
+/* A doubt that still has to be checked against the book. */
+.note-editor [data-check-note]::before {
+  content: 'যাচাই করুন: ' attr(data-check-note);
+  display: block;
+  margin-bottom: 0.25rem;
+  border-radius: 0.5rem;
+  background: var(--color-warning-bg);
+  padding: 0.25rem 0.6rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--color-warning);
+}
+
+.note-editor table[data-check-note]::before {
+  display: table-caption;
+}
+
+.note-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--text-muted);
+  pointer-events: none;
+}

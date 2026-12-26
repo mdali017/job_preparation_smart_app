@@ -28,6 +28,7 @@
   --color-warning-bg: #FEF3C7;
   --color-info: #0369A1;
   --color-info-bg: #E0F2FE;
+  --note-highlight: #FDE68A;
 
   --font-sans: var(--font-inter), var(--font-bengali), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
@@ -50,6 +51,7 @@
   --color-primary-soft: #064E3B;
   --color-primary-tint: #065F46;
   --color-primary-border: #047857;
+  --note-highlight: #854D0E;
 }
 
 html,

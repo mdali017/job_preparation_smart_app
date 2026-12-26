@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { Info, Lightbulb, Quote, TriangleAlert } from 'lucide-react';
-import type { NoteBlock } from '../types/articles.types';
+import type { NoteBlock, RichText } from '../types/articles.types';
+import { NoteText } from './NoteText';
 
 interface NoteBlocksProps {
   blocks: readonly NoteBlock[];
@@ -23,11 +24,15 @@ const CALLOUT_STYLE = {
 } as const;
 
 /** The answer keeps its own size while covered, so revealing it never moves the page. */
-function Answer({ text, hidden }: { text: string; hidden: boolean }) {
+function Answer({ text, hidden }: { text: RichText; hidden: boolean }) {
   const [shown, setShown] = useState(false);
-  if (!hidden) return <>{text}</>;
+  if (!hidden) return <NoteText value={text} />;
   if (shown) {
-    return <span className="flex min-h-[44px] items-center border border-transparent px-2">{text}</span>;
+    return (
+      <span className="flex min-h-[44px] items-center border border-transparent px-2">
+        <NoteText value={text} />
+      </span>
+    );
   }
   return (
     <button
@@ -36,7 +41,10 @@ function Answer({ text, hidden }: { text: string; hidden: boolean }) {
       aria-label="উত্তর দেখুন"
       className="min-h-[44px] w-full rounded-md border border-dashed border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-2 text-left text-transparent select-none"
     >
-      <span aria-hidden="true">{text}</span>
+      {/* Highlights would show through the cover, so they are covered as well. */}
+      <span aria-hidden="true" className="[&_mark]:bg-transparent">
+        <NoteText value={text} />
+      </span>
     </button>
   );
 }
@@ -55,10 +63,30 @@ export function NoteBlockView({
 }) {
   switch (block.type) {
     case 'heading':
+      if (block.level === 2) {
+        return (
+          <h4
+            className={`text-base font-semibold text-[var(--text-primary)] ${block.align ? 'text-center' : ''}`}
+          >
+            <NoteText value={block.text} />
+          </h4>
+        );
+      }
       return (
-        <h3 className="border-l-4 border-[var(--color-primary)] pl-3 text-lg font-bold leading-[1.4] text-[var(--text-primary)]">
-          {block.text}
+        <h3
+          className={`text-lg font-bold leading-[1.4] text-[var(--text-primary)] ${
+            block.align ? 'text-center' : 'border-l-4 border-[var(--color-primary)] pl-3'
+          }`}
+        >
+          <NoteText value={block.text} />
         </h3>
+      );
+
+    case 'paragraph':
+      return (
+        <p className={`text-base text-[var(--text-primary)] ${block.align ? 'text-center' : ''}`}>
+          <NoteText value={block.text} />
+        </p>
       );
 
     case 'facts':
@@ -68,7 +96,9 @@ export function NoteBlockView({
           <dl className="divide-y divide-[var(--border-default)] overflow-hidden rounded-lg border border-[var(--border-default)]">
             {block.items.map((item, index) => (
               <div key={index} className="grid grid-cols-[2fr_3fr] items-center gap-3 px-3 py-2.5 sm:px-4">
-                <dt className="text-sm text-[var(--text-secondary)] sm:text-base">{item.label}</dt>
+                <dt className="text-sm text-[var(--text-secondary)] sm:text-base">
+                  <NoteText value={item.label} />
+                </dt>
                 <dd className="text-base font-semibold text-[var(--text-primary)]">
                   <Answer text={item.value} hidden={hideAnswers} />
                 </dd>
@@ -78,17 +108,25 @@ export function NoteBlockView({
         </div>
       );
 
-    case 'bullets':
+    case 'bullets': {
+      const List = block.ordered ? 'ol' : 'ul';
       return (
         <div>
           <BlockTitle title={block.title} />
-          <ul className="list-disc space-y-1.5 pl-5 text-base text-[var(--text-primary)] marker:text-[var(--color-primary)]">
+          <List
+            className={`space-y-1.5 text-base text-[var(--text-primary)] marker:text-[var(--color-primary)] ${
+              block.ordered ? 'list-[bengali] pl-7' : 'list-disc pl-5'
+            }`}
+          >
             {block.items.map((item, index) => (
-              <li key={index}>{item}</li>
+              <li key={index}>
+                <NoteText value={item} />
+              </li>
             ))}
-          </ul>
+          </List>
         </div>
       );
+    }
 
     case 'timeline':
       return (
@@ -102,13 +140,15 @@ export function NoteBlockView({
                   className="absolute -left-[7px] top-2 h-3 w-3 rounded-full bg-[var(--color-primary)]"
                 />
                 <p className="text-sm font-semibold tabular-nums text-[var(--color-primary-hover)]">
-                  {item.when}
+                  <NoteText value={item.when} />
                 </p>
                 <div className="text-base font-semibold text-[var(--text-primary)]">
                   <Answer text={item.title} hidden={hideAnswers} />
                 </div>
                 {item.detail && !hideAnswers ? (
-                  <p className="text-sm text-[var(--text-secondary)]">{item.detail}</p>
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    <NoteText value={item.detail} />
+                  </p>
                 ) : null}
               </li>
             ))}
@@ -122,15 +162,17 @@ export function NoteBlockView({
           <BlockTitle title={block.title} />
           <div className="overflow-x-auto rounded-lg border border-[var(--border-default)]">
             <table className="w-full text-left text-base">
-              <thead className="bg-[var(--bg-muted)] text-sm text-[var(--text-secondary)]">
-                <tr>
-                  {block.columns.map((column, index) => (
-                    <th key={index} scope="col" className="px-3 py-2 font-semibold sm:px-4">
-                      {column}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
+              {block.columns.some((column) => column.length > 0) ? (
+                <thead className="bg-[var(--bg-muted)] text-sm text-[var(--text-secondary)]">
+                  <tr>
+                    {block.columns.map((column, index) => (
+                      <th key={index} scope="col" className="px-3 py-2 font-semibold sm:px-4">
+                        <NoteText value={column} />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+              ) : null}
               <tbody className="divide-y divide-[var(--border-default)]">
                 {block.rows.map((row, rowIndex) => (
                   <tr key={rowIndex}>
@@ -139,7 +181,7 @@ export function NoteBlockView({
                         key={index}
                         className="px-3 py-2.5 align-middle text-[var(--text-primary)] sm:px-4"
                       >
-                        <Answer text={value} hidden={hideAnswers && index > 0} />
+                        <Answer text={value} hidden={hideAnswers && index > 0 && value.length > 0} />
                       </td>
                     ))}
                   </tr>
@@ -157,7 +199,7 @@ export function NoteBlockView({
           className={`flex gap-2.5 rounded-lg border-l-4 px-3 py-2.5 text-base text-[var(--text-primary)] ${className}`}
         >
           <Icon aria-hidden="true" className="mt-1 h-5 w-5 shrink-0" />
-          <span>{block.text}</span>
+          <NoteText value={block.text} />
         </p>
       );
     }
@@ -167,7 +209,7 @@ export function NoteBlockView({
         <figure className="rounded-lg bg-[var(--bg-muted)] px-4 py-3">
           <blockquote className="flex gap-2.5 text-base text-[var(--text-primary)]">
             <Quote aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-[var(--color-primary)]" />
-            <span>{block.text}</span>
+            <NoteText value={block.text} />
           </blockquote>
           {block.by ? (
             <figcaption className="mt-1 pl-6.5 text-sm text-[var(--text-secondary)]">

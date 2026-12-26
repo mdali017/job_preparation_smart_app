@@ -1,13 +1,34 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { BookOpen, CalendarCheck2, Flame, ShieldCheck, Target } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronRight,
+  ClipboardList,
+  ListChecks,
+  Settings,
+  ShieldCheck,
+  Target,
+  TrendingUp,
+} from 'lucide-react';
 import { AppHeader } from '@/components/layout/AppHeader';
+import { buttonClass, CARD } from '@/components/ui/formControls';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
 import { canAccessAdminRoute } from '@/features/auth/utils/roleGuard';
+import { DailyTaskCards } from '@/features/daily-tasks/components/DailyTaskCards';
+import { toBanglaNumber } from '@/lib/banglaNumber';
+import { formatBanglaDate } from '@/lib/date';
 import { getSupabasePublicEnv } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
+
+const SHORTCUTS = [
+  { href: '/practice', label: 'প্র্যাকটিস', icon: ListChecks },
+  { href: '/tests', label: 'টেস্ট', icon: ClipboardList },
+  { href: '/articles', label: 'টপিক নোট', icon: BookOpen },
+  { href: '/plans', label: 'ফোকাস প্ল্যান', icon: Target },
+  { href: '/progress', label: 'অগ্রগতি', icon: TrendingUp },
+] as const;
 
 export default async function DashboardPage() {
   if (!getSupabasePublicEnv().isConfigured) {
@@ -23,122 +44,106 @@ export default async function DashboardPage() {
     redirect('/login?next=/dashboard');
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id, full_name, role, target_exam, daily_goal')
-    .eq('id', user.id)
-    .single();
+  const [{ data: profile }, { data: allSubjects }, { data: exams }, { data: syllabi }] =
+    await Promise.all([
+      supabase
+        .from('profiles')
+        .select('id, full_name, role, target_exam, exam_date, daily_goal')
+        .eq('id', user.id)
+        .single(),
+      supabase.from('subjects').select('id, name_bn').order('sort_order', { ascending: true }),
+      supabase.from('exams').select('id, slug, name_bn'),
+      supabase.from('exam_syllabi').select('exam_id, subject_id'),
+    ]);
 
-  const { data: subjects } = await supabase
-    .from('subjects')
-    .select('id, slug, name_bn, name_en')
-    .order('sort_order', { ascending: true });
-
+  const exam = exams?.find((e) => e.slug === profile?.target_exam);
+  const inExam = new Set(
+    (syllabi ?? []).filter((s) => s.exam_id === exam?.id).map((s) => s.subject_id)
+  );
+  const subjects = (allSubjects ?? []).filter((s) => inExam.size === 0 || inExam.has(s.id));
   const displayName = profile?.full_name || user.email?.split('@')[0] || 'শিক্ষার্থী';
-  const isStaff = canAccessAdminRoute(profile?.role);
 
   return (
     <div className="min-h-dvh bg-[var(--bg-page)]">
       <AppHeader
         rightSlot={
           <>
-            {isStaff ? (
+            {canAccessAdminRoute(profile?.role) ? (
               <Link
                 href="/admin"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-3.5 text-sm font-semibold text-[var(--color-primary-active)] hover:bg-[var(--color-primary-tint)]"
+                aria-label="অ্যাডমিন প্যানেল"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-3 text-sm font-semibold text-[var(--color-primary-active)] hover:bg-[var(--color-primary-tint)]"
               >
-                <ShieldCheck className="h-4 w-4" />
-                <span>অ্যাডমিন প্যানেল</span>
+                <ShieldCheck aria-hidden="true" className="h-4 w-4" />
+                <span className="hidden sm:inline">অ্যাডমিন প্যানেল</span>
               </Link>
             ) : null}
+            <Link
+              href="/settings"
+              aria-label="সেটিংস"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]"
+            >
+              <Settings aria-hidden="true" className="h-5 w-5" />
+            </Link>
             <LogoutButton />
           </>
         }
       />
 
-      <main className="mx-auto w-full max-w-screen-xl px-4 py-6 sm:px-6 sm:py-8">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold leading-[1.3] text-[var(--text-primary)] md:text-[2rem]">
-              স্বাগতম, {displayName}
-            </h1>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              দৈনিক লক্ষ্য: <span className="font-semibold tabular-nums">{profile?.daily_goal ?? 10}</span>টি প্রশ্ন
-              {profile?.target_exam ? ` • লক্ষ্য পরীক্ষা: ${profile.target_exam.toUpperCase()}` : ''}
-            </p>
-          </div>
-        </div>
+      <main className="mx-auto w-full max-w-screen-xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        <header>
+          <h1 className="text-2xl font-bold leading-[1.3] text-[var(--text-primary)] md:text-[2rem]">
+            স্বাগতম, {displayName}
+          </h1>
+          <p className="mt-1 text-base text-[var(--text-secondary)]">
+            {exam ? `${exam.name_bn}, ` : ''}দিনে {toBanglaNumber(profile?.daily_goal ?? 10)}টি প্রশ্ন
+            {profile?.exam_date ? `, পরীক্ষা ${formatBanglaDate(profile.exam_date)}` : ''}
+          </p>
+        </header>
 
-        <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
-          <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-[var(--text-secondary)]">আজকের টাস্ক</span>
-              <CalendarCheck2 className="h-5 w-5 text-[var(--color-primary)]" />
-            </div>
-            <p className="mt-2 text-lg font-semibold text-[var(--text-primary)]">
-              <span className="tabular-nums">{profile?.daily_goal ?? 10}</span>টি প্রশ্নের ডেইলি সেট
+        {profile && !profile.target_exam ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] p-4">
+            <p className="text-base text-[var(--text-primary)]">
+              কোন পরীক্ষা দেবেন জানালে প্রতিদিনের প্রশ্ন সেই সিলেবাস থেকে আসবে।
             </p>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Phase 4-এ স্বয়ংক্রিয় ডেইলি টাস্ক জেনারেটর যুক্ত হবে।
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-[var(--text-secondary)]">ধারাবাহিক স্ট্রিক</span>
-              <Flame className="h-5 w-5 text-amber-600" />
-            </div>
-            <p className="mt-2 text-2xl font-bold tabular-nums text-[var(--text-primary)]">০ দিন</p>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              প্রতিদিন টাস্ক শেষ করলে আপনার স্ট্রিক বাড়বে।
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-[var(--text-secondary)]">ভূমিকা</span>
-              <Target className="h-5 w-5 text-[var(--color-accent-teal)]" />
-            </div>
-            <p className="mt-2 text-lg font-semibold capitalize text-[var(--text-primary)]">
-              {profile?.role ?? 'learner'}
-            </p>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">{user.email}</p>
-          </div>
-        </section>
-
-        <section className="mt-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold leading-[1.35] text-[var(--text-primary)] md:text-2xl">
-              বিষয়সমূহ
-            </h2>
-            <Link
-              href="/articles"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
-            >
-              <BookOpen className="h-4 w-4" />
-              টপিক নোট পড়ুন
+            <Link href="/onboarding" className={buttonClass('primary')}>
+              পরীক্ষা বেছে নিন
             </Link>
           </div>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
-            {(subjects ?? []).map((subject) => (
-              <div
-                key={subject.id}
-                className="flex items-start gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-xs"
-              >
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-                  <BookOpen className="h-5 w-5" />
-                </span>
-                <div>
-                  <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                    {subject.name_bn}
-                  </h3>
-                  {subject.name_en ? (
-                    <p className="text-xs text-[var(--text-muted)]">{subject.name_en}</p>
-                  ) : null}
-                </div>
-              </div>
+        ) : null}
+
+        <DailyTaskCards />
+
+        <nav aria-label="পড়াশোনা" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {SHORTCUTS.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className={`${CARD} flex flex-col items-center gap-2 text-center text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--color-primary-border)] sm:text-base`}
+            >
+              <Icon aria-hidden="true" className="h-6 w-6 text-[var(--color-primary)]" />
+              {label}
+            </Link>
+          ))}
+        </nav>
+
+        <section>
+          <h2 className="text-lg font-semibold leading-[1.35] text-[var(--text-primary)] md:text-2xl">
+            {exam ? `${exam.name_bn}: বিষয়গুলো` : 'বিষয়গুলো'}
+          </h2>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {subjects.map((subject) => (
+              <li key={subject.id}>
+                <Link
+                  href={`/practice?subject=${subject.id}`}
+                  className="flex min-h-[56px] items-center gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 text-base font-semibold text-[var(--text-primary)] shadow-xs hover:border-[var(--color-primary-border)]"
+                >
+                  <span className="flex-1">{subject.name_bn}</span>
+                  <ChevronRight aria-hidden="true" className="h-5 w-5 text-[var(--text-muted)]" />
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       </main>
     </div>

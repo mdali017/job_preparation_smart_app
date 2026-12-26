@@ -1,3 +1,6 @@
+import type { ProgressReport } from '@/features/progress/types/progress.types';
+import type { TestQuestion, TestState } from '@/features/tests/types/tests.types';
+
 export type Json =
   | string
   | number
@@ -809,6 +812,55 @@ export interface Database {
         };
         Relationships: [];
       };
+      article_bookmarks: {
+        Row: { id: string; user_id: string; article_id: string; created_at: string };
+        Insert: { id?: string; user_id: string; article_id: string; created_at?: string };
+        Update: { id?: string; user_id?: string; article_id?: string; created_at?: string };
+        Relationships: [];
+      };
+      feedback: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          page_url: string;
+          message: string;
+          created_at: string;
+        };
+        Insert: { id?: string; user_id: string; page_url: string; message: string };
+        Update: { page_url?: string; message?: string };
+        Relationships: [];
+      };
+      /** Written by the server only. */
+      test_results: {
+        Row: { id: string; test_id: string; user_id: string; final_score: number; created_at: string };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      question_relations: {
+        Row: {
+          id: string;
+          question_id: string;
+          related_id: string;
+          similarity: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          question_id: string;
+          related_id: string;
+          similarity?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          question_id?: string;
+          related_id?: string;
+          similarity?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       question_repeat_counts: {
@@ -836,6 +888,40 @@ export interface Database {
       };
     };
     Functions: {
+      create_mistakes_test: { Args: { p_test_id: string }; Returns: string };
+      get_test_state: { Args: { p_test_id: string }; Returns: TestState };
+      get_test_questions: {
+        Args: { p_test_id: string; p_numbers: number[] };
+        Returns: TestQuestion[];
+      };
+      save_test_answers: {
+        Args: { p_test_id: string; p_answers: Json; p_tab_switches?: number | null };
+        Returns: { over: boolean; server_now: string };
+      };
+      submit_test: { Args: { p_test_id: string }; Returns: undefined };
+      progress_report: { Args: Record<string, never>; Returns: ProgressReport };
+      practice_counts: {
+        Args: Record<string, never>;
+        Returns: { topic_id: string; question_count: number }[];
+      };
+      list_practice_questions: {
+        Args: {
+          p_topic_id: string;
+          p_filter?: string;
+          p_after_created_at?: string | null;
+          p_after_id?: string | null;
+          p_limit?: number;
+        };
+        Returns: {
+          id: string;
+          passage: string | null;
+          question_text: string;
+          options: string[];
+          has_figure: boolean;
+          figure_url: string | null;
+          created_at: string;
+        }[];
+      };
       replace_question_appearances: {
         Args: { p_question_id: string; p_appearances: Json };
         Returns: Database['public']['Tables']['question_appearances']['Row'][];

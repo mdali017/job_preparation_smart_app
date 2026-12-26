@@ -31,6 +31,15 @@ export function errorHandler(
     return;
   }
 
+  // A broken or too large body is the sender's mistake; it must not fill the error log.
+  const status = (error as { status?: unknown } | null)?.status;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    res.status(status).json({
+      error: { code: 'BAD_REQUEST', message: 'অনুরোধটি পড়া যায়নি বা খুব বড়' },
+    });
+    return;
+  }
+
   logger.error('Unhandled backend error', {
     error: error instanceof Error ? error.message : String(error),
   });

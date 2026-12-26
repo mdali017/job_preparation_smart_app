@@ -9,12 +9,15 @@ export function createTaxonomyRouter(): Router {
   const controller = new TaxonomyController();
 
   const writeRateLimit = createRateLimiter({
-    keyPrefix: 'taxonomy-write',
     maxRequests: 120,
     windowSeconds: 60,
   });
 
-  router.get('/tree', controller.getTree);
+  router.get(
+    '/tree',
+    createRateLimiter({ maxRequests: 300, windowSeconds: 60 }),
+    controller.getTree
+  );
 
   router.use(requireAuth, requireRole(STAFF_ROLES), writeRateLimit);
 

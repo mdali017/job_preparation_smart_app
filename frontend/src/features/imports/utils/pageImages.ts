@@ -1,5 +1,5 @@
 /** Long side in pixels: small print stays readable while a phone photo drops to about 1 MB. */
-const MAX_SIDE = 2200;
+export const MAX_SIDE = 2200;
 export const MAX_PAGES = 60;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
@@ -9,12 +9,16 @@ export function turnRight(rotation: Rotation): Rotation {
   return ((rotation + 90) % 360) as Rotation;
 }
 
+export function isPdf(file: Pick<File, 'type'>): boolean {
+  return file.type === 'application/pdf';
+}
+
 /** Why a chosen file cannot be used, or null when it can. */
 export function findFileProblem(file: Pick<File, 'name' | 'type' | 'size'>): string | null {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
-    return `${file.name}: শুধু JPG, PNG বা WEBP ছবি দিন।`;
+  if (!isPdf(file) && !/^image\/(jpeg|png|webp)$/.test(file.type)) {
+    return `${file.name}: শুধু PDF, JPG, PNG বা WEBP ফাইল দিন।`;
   }
-  return file.size > MAX_FILE_BYTES ? `${file.name}: ছবিটি ২৫ মেগাবাইটের বেশি।` : null;
+  return file.size > MAX_FILE_BYTES ? `${file.name}: ফাইলটি ২৫ মেগাবাইটের বেশি।` : null;
 }
 
 export function pagePath(importId: string, index: number): string {

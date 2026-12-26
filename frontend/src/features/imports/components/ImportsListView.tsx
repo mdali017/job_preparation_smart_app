@@ -7,7 +7,7 @@ import { toBanglaNumber } from '@/lib/banglaNumber';
 import { formatBanglaDate } from '@/lib/date';
 import type { ImportStatus } from '@/types/database.types';
 import { useListImportsInfiniteQuery } from '../api/importsApi';
-import { Button, buttonClass, CARD, ErrorNote } from './ui';
+import { Button, buttonClass, CARD, ErrorNote } from '@/components/ui/formControls';
 
 const STATUS: Record<ImportStatus, { label: string; className: string }> = {
   uploaded: {

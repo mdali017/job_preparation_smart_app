@@ -29,9 +29,11 @@ const APPEARANCE_COLUMNS =
 const SECTION_COLUMNS =
   'id, import_id, page_no, order_no, title_bn, title_en, importance, summary, blocks, topic_id, status';
 const EVENT_COLUMNS =
-  'id, question_id, candidate_question_id, match_type, similarity, decision, source_page_no, source_q_no';
+  'id, question_id, candidate_question_id, match_type, similarity, decision, source_page_no, source_q_no, proposed_appearances';
 
 const BUCKET = 'papers';
+const JPEG_START = Buffer.from([0xff, 0xd8, 0xff]);
+const PNG_START = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
 function check(error: PostgrestError | null): void {
   if (error) throw new AppError(error.message, 400, 'BAD_REQUEST');
@@ -179,6 +181,11 @@ export class ImportsRepository {
     check(error);
   }
 
+  async savePageIssues(pageId: string, issues: string[]): Promise<void> {
+    const { error } = await this.db.from('import_pages').update({ issues }).eq('id', pageId);
+    check(error);
+  }
+
   /** After a server restart nothing is running, so half-done pages go back in line. */
   async resetInterruptedPages(): Promise<void> {
     const { error } = await this.db
@@ -243,10 +250,15 @@ export class ImportsRepository {
     if (error || !data) {
       throw new AppError('পাতার ছবিটি স্টোরেজে পাওয়া যায়নি', 404, 'NOT_FOUND');
     }
-    return {
-      base64: Buffer.from(await data.arrayBuffer()).toString('base64'),
-      mimeType: path.endsWith('.png') ? 'image/png' : 'image/jpeg',
-    };
+    const bytes = Buffer.from(await data.arrayBuffer());
+    // By content: a file name proves nothing about what is inside.
+    const mimeType = bytes.subarray(0, 3).equals(JPEG_START)
+      ? 'image/jpeg'
+      : bytes.subarray(0, 4).equals(PNG_START)
+        ? 'image/png'
+        : null;
+    if (!mimeType) throw new AppError('ফাইলটি JPG বা PNG ছবি নয়', 400, 'BAD_REQUEST');
+    return { base64: bytes.toString('base64'), mimeType };
   }
 
   async listStoredFiles(importId: string): Promise<Set<string>> {
@@ -475,11 +487,38 @@ export class ImportsRepository {
 
   async insertEvent(
     importId: string,
-    event: Omit<DedupeEventDto, 'id'>
+    event: Omit<DedupeEventDto, 'id' | 'proposed_appearances'> &
+      Partial<Pick<DedupeEventDto, 'proposed_appearances'>>
   ): Promise<void> {
     const { error } = await this.db
       .from('import_dedupe_events')
       .insert({ ...event, import_id: importId });
+    check(error);
+  }
+
+  async getProposedAppearances(
+    importId: string,
+    eventId: string
+  ): Promise<{ question_id: string; appearances: AppearanceDraft[] } | null> {
+    const { data, error } = await this.db
+      .from('import_dedupe_events')
+      .select('question_id, proposed_appearances')
+      .eq('id', eventId)
+      .eq('import_id', importId)
+      .maybeSingle();
+    check(error);
+    if (!data?.proposed_appearances) return null;
+    return {
+      question_id: data.question_id as string,
+      appearances: data.proposed_appearances as AppearanceDraft[],
+    };
+  }
+
+  async clearProposedAppearances(eventId: string): Promise<void> {
+    const { error } = await this.db
+      .from('import_dedupe_events')
+      .update({ proposed_appearances: null })
+      .eq('id', eventId);
     check(error);
   }
 

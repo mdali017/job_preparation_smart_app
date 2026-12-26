@@ -1,6 +1,6 @@
 import { AlertCircle, Loader2 } from 'lucide-react';
 
-/** Small building blocks shared by the import screens. */
+/** Small building blocks shared by the admin screens. */
 export const CARD =
   'rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 shadow-xs sm:p-5';
 export const FIELD =

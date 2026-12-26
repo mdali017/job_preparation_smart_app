@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getPublishedNotes } from '../api/topicNotes';
+import { SavedNotes } from './SavedNotes';
 import { Importance } from './Importance';
 
 export async function NotesIndex() {
@@ -15,6 +16,7 @@ export async function NotesIndex() {
           এখনো কোনো নোট প্রকাশ হয়নি। নতুন নোট এলে এখানে দেখা যাবে।
         </p>
       ) : null}
+      <SavedNotes notes={subjects.flatMap((subject) => subject.notes)} />
       {subjects.map((subject) => (
         <section key={subject.id}>
           <h2 className="text-lg font-semibold text-[var(--text-primary)]">{subject.name}</h2>

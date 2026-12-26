@@ -6,6 +6,8 @@ node_modules/
 # Next.js / Build outputs
 frontend/.next/
 frontend/out/
+frontend/.next-e2e/
+frontend/public/pdfjs/
 backend/dist/
 dist/
 build/

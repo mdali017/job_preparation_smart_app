@@ -27,6 +27,13 @@ export function readBackendError(body: unknown): string {
   return typeof error?.message === 'string' ? error.message : 'সার্ভারে সমস্যা হয়েছে।';
 }
 
+const BACKEND_OFF: { error: QueryError } = {
+  error: {
+    status: 503,
+    data: 'ব্যাকএন্ড সার্ভার চালু নেই। backend ফোল্ডারে "npm run dev" চালিয়ে আবার চেষ্টা করুন।',
+  },
+};
+
 /** Calls the backend API as the signed-in user, in the shape RTK Query's `queryFn` expects. */
 export async function backendQuery<T>(
   path: string,
@@ -39,7 +46,8 @@ export async function backendQuery<T>(
 
   let response: Response;
   try {
-    response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/v1${path}`, {
+    // Same origin: next.config.ts forwards it, so phones need not reach the backend port.
+    response = await fetch(`/api/v1${path}`, {
       method: init.method ?? 'GET',
       headers: {
         Authorization: `Bearer ${session.access_token}`,
@@ -48,15 +56,12 @@ export async function backendQuery<T>(
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
     });
   } catch {
-    return {
-      error: {
-        status: 503,
-        data: 'ব্যাকএন্ড সার্ভার চালু নেই। backend ফোল্ডারে "npm run dev" চালিয়ে আবার চেষ্টা করুন।',
-      },
-    };
+    return BACKEND_OFF;
   }
 
   const body: unknown = await response.json().catch(() => null);
+  // The backend always answers in JSON; plain text means the forwarding itself failed.
+  if (body === null && response.status >= 500) return BACKEND_OFF;
   return response.ok
     ? { data: body as T }
     : { error: { status: response.status, data: readBackendError(body) } };

@@ -9,15 +9,14 @@ export function createAuthRouter(): Router {
   const controller = new AuthController();
 
   const authRateLimit = createRateLimiter({
-    keyPrefix: 'auth',
     maxRequests: 60,
     windowSeconds: 60,
   });
 
-  router.use(authRateLimit);
-  router.get('/me', requireAuth, controller.getMe);
-  router.patch('/me', requireAuth, controller.updateMe);
-  router.get('/admin-check', requireAuth, requireRole(STAFF_ROLES), controller.adminCheck);
+  router.use(requireAuth, authRateLimit);
+  router.get('/me', controller.getMe);
+  router.patch('/me', controller.updateMe);
+  router.get('/admin-check', requireRole(STAFF_ROLES), controller.adminCheck);
 
   return router;
 }

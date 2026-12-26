@@ -4,7 +4,7 @@ import { AppError } from '../../core/errors/AppError.js';
 import { listQuestionsQuerySchema, saveQuestionSchema } from './questions.schema.js';
 import { QuestionsService } from './questions.service.js';
 
-const uuidParamSchema = z.string().uuid('অবৈধ প্রশ্ন আইডি');
+const uuidParamSchema = z.guid('অবৈধ প্রশ্ন আইডি');
 
 function requireStaffAuth(req: Request): { userId: string; accessToken: string } {
   if (!req.authUser) {

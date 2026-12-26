@@ -3,8 +3,10 @@
 import { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { toBanglaNumber } from '@/lib/banglaNumber';
-import { PracticeQuestionCard } from '@/features/practice/components/PracticeQuestionCard';
+import { QuestionPlayer } from '@/components/question/QuestionPlayer';
 import type { TopicNote } from '../api/topicNotes';
+import { StartTestButton } from '@/features/tests/components/StartTestButton';
+import { ArticleBookmarkButton } from './ArticleBookmarkButton';
 import { Importance } from './Importance';
 import { NoteBlocks } from './NoteBlocks';
 
@@ -27,6 +29,14 @@ export function TopicNoteView({ note }: { note: TopicNote }) {
         {note.summary ? (
           <p className="mt-2 text-lg text-[var(--text-secondary)]">{note.summary}</p>
         ) : null}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {note.questions.length > 0 ? (
+            <StartTestButton request={{ topic_ids: [note.topic_id], question_count: 5 }}>
+              এই টপিকে ৫টি প্রশ্ন দিন
+            </StartTestButton>
+          ) : null}
+          {note.article_id ? <ArticleBookmarkButton articleId={note.article_id} /> : null}
+        </div>
       </header>
 
       {note.blocks.length > 0 ? (
@@ -53,7 +63,9 @@ export function TopicNoteView({ note }: { note: TopicNote }) {
           <h2 className="text-xl font-bold text-[var(--text-primary)]">যে প্রশ্নগুলো এসেছে</h2>
           <ol className="mt-4 space-y-4">
             {note.questions.map((question, index) => (
-              <PracticeQuestionCard key={question.id} number={index + 1} question={question} />
+              <li key={question.id}>
+                <QuestionPlayer number={index + 1} question={question} />
+              </li>
             ))}
           </ol>
           {note.has_more_questions ? (

@@ -14,6 +14,11 @@ import {
   getDeleteTopicBlockReason,
 } from '../utils/taxonomyRules';
 
+/** The database keeps topic names unique (migration 0011). */
+function mapTopicNameError(error: { message: string; code: string } | null, fallback: string): string {
+  return error?.code === '23505' ? 'এই নামের টপিক আগে থেকেই আছে।' : (error?.message ?? fallback);
+}
+
 function mapDeleteErrorMessage(fallback: string, pgCode?: string): string {
   if (pgCode === '23503') {
     return 'এই নোডের সাথে প্রশ্ন বা উপ-নোড যুক্ত থাকায় এটি মুছে ফেলা যাবে না।';
@@ -407,7 +412,7 @@ export const taxonomyApi = baseApi.injectEndpoints({
             .single();
 
           if (error || !data) {
-            return { error: { status: 400, data: error?.message ?? 'টপিক যোগ করা যায়নি' } };
+            return { error: { status: 400, data: mapTopicNameError(error, 'টপিক যোগ করা যায়নি') } };
           }
           return { data };
         } catch (error) {
@@ -440,7 +445,7 @@ export const taxonomyApi = baseApi.injectEndpoints({
             .single();
 
           if (error || !data) {
-            return { error: { status: 400, data: error?.message ?? 'টপিক আপডেট করা যায়নি' } };
+            return { error: { status: 400, data: mapTopicNameError(error, 'টপিক আপডেট করা যায়নি') } };
           }
           return { data };
         } catch (error) {

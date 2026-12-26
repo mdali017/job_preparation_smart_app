@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import type { ImportPage } from '../types/imports.types';
 import { turnRight, type Rotation } from '../utils/pageImages';
-import { Button } from './ui';
+import { Button } from '@/components/ui/formControls';
 
 const ZOOM_STEPS = [1, 1.5, 2, 3];
 

@@ -13,7 +13,7 @@ import {
 } from './taxonomy.schema.js';
 import { TaxonomyService } from './taxonomy.service.js';
 
-const uuidParamSchema = z.string().uuid('অবৈধ আইডি');
+const uuidParamSchema = z.guid('অবৈধ আইডি');
 
 function requireAccessToken(req: Request): string {
   if (!req.authUser?.accessToken) {

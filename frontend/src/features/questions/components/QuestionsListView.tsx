@@ -11,7 +11,12 @@ import {
   RotateCcw,
   Search,
 } from 'lucide-react';
-import { useGetQuestionMetadataQuery, useGetQuestionsPageQuery } from '../api/questionsApi';
+import { RepeatBadge } from '@/components/question/RepeatBadge';
+import {
+  useGetExamHistoryQuery,
+  useGetQuestionMetadataQuery,
+  useGetQuestionsPageQuery,
+} from '../api/questionsApi';
 import type {
   QuestionCursor,
   QuestionLanguage,
@@ -43,6 +48,9 @@ export function QuestionsListView() {
     answerVerified,
     cursor: currentCursor,
   });
+
+  const shownIds = data?.items.map((item) => item.id) ?? [];
+  const { data: examHistory } = useGetExamHistoryQuery(shownIds, { skip: shownIds.length === 0 });
 
   const subjectMap = useMemo(
     () => new Map((meta?.subjects ?? []).map((s) => [s.id, s.name_bn])),
@@ -321,6 +329,7 @@ export function QuestionsListView() {
                         <span>•</span>
                         <span className="capitalize">{item.difficulty}</span>
                       </div>
+                      <RepeatBadge exams={examHistory?.[item.id] ?? []} />
                     </td>
                     <td className="px-4 py-3.5 text-sm text-[var(--text-secondary)]">
                       <div className="font-medium text-[var(--text-primary)]">
@@ -369,6 +378,7 @@ export function QuestionsListView() {
                   {item.subject_id ? subjectMap.get(item.subject_id) ?? '—' : '—'} •{' '}
                   {item.topic_id ? topicMap.get(item.topic_id) ?? '—' : 'টপিক নেই'}
                 </div>
+                <RepeatBadge exams={examHistory?.[item.id] ?? []} />
                 <div className="mt-3">
                   <Link
                     href={`/admin/questions/${item.id}`}

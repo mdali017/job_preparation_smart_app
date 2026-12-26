@@ -25,10 +25,11 @@ export function LogoutButton() {
       type="button"
       onClick={handleLogout}
       disabled={loading}
-      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] disabled:opacity-60"
+      aria-label="লগআউট"
+      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] py-2 sm:px-4 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] disabled:opacity-60"
     >
-      <LogOut className="h-4 w-4" />
-      <span>{loading ? 'লগআউট হচ্ছে...' : 'লগআউট'}</span>
+      <LogOut aria-hidden="true" className="h-4 w-4" />
+      <span className="hidden sm:inline">{loading ? 'লগআউট হচ্ছে...' : 'লগআউট'}</span>
     </button>
   );
 }

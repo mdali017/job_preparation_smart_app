@@ -3,21 +3,16 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { GitMerge, Pencil } from 'lucide-react';
+import { OPTION_KEYS, PlainQuestion } from '@/components/question/PlainQuestion';
 import { StatusBadge } from '@/features/questions/components/StatusBadge';
 import { errorText } from '@/lib/backendQuery';
 import { toBanglaNumber } from '@/lib/banglaNumber';
 import { useDecideDuplicateMutation, useReviewQuestionMutation } from '../api/importsApi';
 import type { ImportQuestion, ReviewQuestionPayload } from '../types/imports.types';
 import { findPublishBlocker } from '../utils/reviewRules';
-import { TopicPicker } from './TopicPicker';
-import { Button, CARD, ErrorNote, FIELD, LABEL, TEXT_AREA } from './ui';
+import { TopicPicker } from '@/features/taxonomy/components/TopicPicker';
+import { Button, CARD, ErrorNote, FIELD, LABEL, TEXT_AREA } from '@/components/ui/formControls';
 
-const OPTION_KEYS = [
-  ['a', 'ক'],
-  ['b', 'খ'],
-  ['c', 'গ'],
-  ['d', 'ঘ'],
-] as const;
 /** Below this the AI itself was unsure of what it read. */
 const LOW_CONFIDENCE = 0.8;
 
@@ -34,35 +29,6 @@ function ExamTags({ exams }: { exams: string[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function PlainQuestion({ title, question }: { title: string; question: ImportQuestion }) {
-  return (
-    <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-3">
-      <p className="text-xs font-semibold text-[var(--text-secondary)]">{title}</p>
-      <p className="mt-1 text-base font-semibold text-[var(--text-primary)]">
-        {question.question_text}
-      </p>
-      <ul className="mt-2 space-y-1 text-sm">
-        {OPTION_KEYS.map(([key, label], index) => (
-          <li
-            key={key}
-            className={
-              question.correct_option === key
-                ? 'font-semibold text-[var(--color-success)]'
-                : 'text-[var(--text-secondary)]'
-            }
-          >
-            {label}. {question.options[index]}
-            {question.correct_option === key ? ' ✓' : ''}
-          </li>
-        ))}
-      </ul>
-      {question.correct_option ? null : (
-        <p className="mt-1 text-xs text-[var(--text-muted)]">উত্তর দেওয়া নেই</p>
-      )}
-    </div>
   );
 }
 
@@ -167,7 +133,11 @@ export function ImportQuestionCard({
   }
 
   return (
-    <article className={`${CARD} space-y-3`}>
+    <article
+      data-review-card
+      tabIndex={-1}
+      className={`${CARD} space-y-3 focus:outline-2 focus:outline-[var(--color-primary)]`}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold tabular-nums text-[var(--text-secondary)]">
           {question.source_q_no === null ? 'প্রশ্ন' : `প্রশ্ন ${toBanglaNumber(question.source_q_no)}`}
@@ -181,6 +151,7 @@ export function ImportQuestionCard({
         {isDraft ? (
           <button
             type="button"
+            data-review-action="edit"
             aria-label="প্রশ্ন সম্পাদনা"
             aria-pressed={editing}
             onClick={() => setEditing((prev) => !prev)}
@@ -275,6 +246,7 @@ export function ImportQuestionCard({
           <TopicPicker topicId={value.topic_id} subjectId={subjectId} onChange={change} />
           <div className="flex flex-wrap items-center gap-2">
             <Button
+              data-review-action="publish"
               look="primary"
               busy={isLoading && originalArgs?.input.action === 'publish'}
               disabled={blocker !== null || isLoading}

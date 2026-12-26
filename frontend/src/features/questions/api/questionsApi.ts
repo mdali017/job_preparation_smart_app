@@ -1,4 +1,5 @@
 import { baseApi } from '@/store/baseApi';
+import { loadExamHistory } from '@/lib/examHistory';
 import { createClient } from '@/lib/supabase/client';
 import type { Json } from '@/types/database.types';
 import type {
@@ -91,6 +92,13 @@ export const questionsApi = baseApi.injectEndpoints({
       providesTags: ['Taxonomy'],
     }),
 
+    getExamHistory: builder.query<Record<string, string[]>, string[]>({
+      queryFn: async (ids) => ({
+        data: Object.fromEntries(await loadExamHistory(createClient(), ids)),
+      }),
+      providesTags: ['Questions'],
+    }),
+
     getQuestionsPage: builder.query<QuestionListResult, QuestionListFilters>({
       async queryFn(filters) {
         try {
@@ -123,8 +131,9 @@ export const questionsApi = baseApi.injectEndpoints({
             .limit(PAGE_SIZE + 1);
 
           if (filters.search?.trim()) {
-            const cleaned = filters.search.trim().replace(/[%_]/g, '');
-            query = query.or(`question_text.ilike.%${cleaned}%,passage.ilike.%${cleaned}%`);
+            // Quoted, so that commas and brackets in the search are text and not more filters.
+            const pattern = `"%${filters.search.trim().replace(/[%_"\\]/g, '')}%"`;
+            query = query.or(`question_text.ilike.${pattern},passage.ilike.${pattern}`);
           }
           if (examQuestionIds) {
             query = query.in('id', examQuestionIds);
@@ -420,6 +429,7 @@ export const questionsApi = baseApi.injectEndpoints({
 
 export const {
   useGetQuestionMetadataQuery,
+  useGetExamHistoryQuery,
   useGetQuestionsPageQuery,
   useGetQuestionDetailQuery,
   useCreateQuestionMutation,

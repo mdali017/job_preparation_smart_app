@@ -15,6 +15,7 @@ import type {
 } from './imports.types.js';
 import { addAppearances, storePageExtraction } from './pageProcessor.js';
 import { parseExtraction } from './parseExtraction.js';
+import type { SemanticFinding, SemanticSearch } from '../dedupe/index.js';
 
 /** In-memory stand-in for the database, with only what page processing touches. */
 function createFakeRepository(imp: Partial<ImportDto> = {}, pageCount = 1) {
@@ -66,7 +67,11 @@ function createFakeRepository(imp: Partial<ImportDto> = {}, pageCount = 1) {
         page_type: r.extraction.page_type,
         loose_answers: r.extraction.loose_answers,
         issues: r.issues,
+        raw_output: r.extraction,
       }),
+    listPagesWithOutput: async () => state.pages.map((p) => ({ raw_output: null, ...p })),
+    savePageIssues: async (id: string, issues: string[]) => void Object.assign(page(id), { issues }),
+    listEvents: async () => state.events,
     clearPageDrafts: async (_id: string, pageNo: number) => {
       state.questions = state.questions.filter(
         (q) => q.source_page_no !== pageNo || q.status !== 'draft'
@@ -78,6 +83,7 @@ function createFakeRepository(imp: Partial<ImportDto> = {}, pageCount = 1) {
         .filter((q) => q.question_text === text)
         .map((q) => ({ ...q, similarity: 1 })),
     listImportQuestions: async () => state.questions,
+    getQuestions: async (ids: string[]) => state.questions.filter((q) => ids.includes(q.id)),
     listSections: async () => state.sections,
     insertSections: async (rows: object[]) =>
       void state.sections.push(...rows.map((r) => ({ ...r, status: 'draft' }))),
@@ -181,6 +187,22 @@ describe('the same question arriving twice', () => {
     expect(state.appearances.map((a) => a.year)).toEqual([null, 2010]);
   });
 
+  it('lets exam names from the AI wait when the question is already published', async () => {
+    const { state, repository } = createFakeRepository();
+    await storePageExtraction(repository, state.imp, state.pages[0]!, extraction({ questions: [mcq()] }), 'paste');
+    state.questions[0]!.status = 'published';
+    const invented = ['সড়ক অধিদপ্তর', 'তিতাস গ্যাস'].map((label) => ({ label, year: 2010 }));
+    const again = mcq({ exam_tags: [{ label: '২৪তম বিসিএস', year: null }, ...invented] });
+    const secondPage = { ...state.pages[0]!, page_no: 2 };
+    await storePageExtraction(repository, state.imp, secondPage, extraction({ questions: [again] }), 'paste');
+
+    expect(state.appearances).toHaveLength(1);
+    expect(state.events[0]!.proposed_appearances).toEqual([
+      expect.objectContaining({ source_label: 'সড়ক অধিদপ্তর' }),
+      expect.objectContaining({ source_label: 'তিতাস গ্যাস' }),
+    ]);
+  });
+
   it('keeps both and flags a conflict when the printed answers differ', async () => {
     const { state, repository } = createFakeRepository();
     const wrong = mcq({ q_no: 2, correct_option: 'a' });
@@ -221,6 +243,87 @@ describe('the same question arriving twice', () => {
     await storePageExtraction(repository, state.imp, state.pages[0]!, body, 'paste');
     await storePageExtraction(repository, state.imp, state.pages[0]!, body, 'paste');
     expect(state.questions).toHaveLength(1);
+  });
+});
+
+describe('a question split over two pages', () => {
+  const tail = mcq({ q_no: 7, options: ['নিউটন', 'জেমস ওয়াট'], correct_option: null });
+  const head = mcq({
+    q_no: null,
+    section_title: null,
+    question_text: '',
+    options: ['কেপলার', 'হাইগ্রেন'],
+    correct_option: 'b',
+    exam_tags: [],
+    continues_previous: true,
+  });
+
+  it('is joined once both pages are read, in either order, and only once', async () => {
+    for (const order of [[0, 1], [1, 0]]) {
+      const { state, repository } = createFakeRepository({}, 2);
+      const bodies = [extraction({ questions: [tail] }), extraction({ questions: [head] })];
+      for (const index of order) {
+        await storePageExtraction(repository, state.imp, state.pages[index]!, bodies[index]!, 'paste');
+      }
+      expect(state.questions).toHaveLength(1);
+      expect(state.questions[0]).toMatchObject({
+        options: ['নিউটন', 'জেমস ওয়াট', 'কেপলার', 'হাইগ্রেন'],
+        correct_option: 'b',
+        source_page_no: 1,
+        source_q_no: 7,
+      });
+      expect(state.pages.map((p) => p.issues)).toEqual([[], []]);
+
+      await storePageExtraction(repository, state.imp, state.pages[1]!, bodies[1]!, 'paste');
+      expect(state.questions).toHaveLength(1);
+    }
+  });
+
+  it('stays an open issue when the parts do not add up to four options', async () => {
+    const { state, repository } = createFakeRepository({}, 2);
+    const short = { ...head, options: ['কেপলার'] };
+    await storePageExtraction(repository, state.imp, state.pages[0]!, extraction({ questions: [tail] }), 'paste');
+    await storePageExtraction(repository, state.imp, state.pages[1]!, extraction({ questions: [short] }), 'paste');
+    expect(state.questions).toHaveLength(0);
+    expect(state.pages.map((p) => p.issues.length)).toEqual([1, 1]);
+  });
+});
+
+describe('the same meaning in other words', () => {
+  const candidate = {
+    id: 'old',
+    question_text: 'কে বাষ্পীয় ইঞ্জিন আবিষ্কার করেন?',
+    options: ['নিউটন', 'জেমস ওয়াট', 'কেপলার', 'হাইগ্রেন'],
+    correct_option: 'b' as const,
+    similarity: 0.97,
+  };
+  const semanticWith = (verdict: SemanticFinding['verdict']) => {
+    const remember = vi.fn(async () => undefined);
+    const search: SemanticSearch = {
+      lookup: async (questions) => questions.map(() => ({ embedding: [1], verdict, related: [] })),
+      remember,
+    };
+    return { search, remember };
+  };
+  const store = async (verdict: SemanticFinding['verdict']) => {
+    const { state, repository } = createFakeRepository();
+    const { search, remember } = semanticWith(verdict);
+    await storePageExtraction(repository, state.imp, state.pages[0]!, extraction({ questions: [mcq()] }), 'paste', search);
+    return { state, remember };
+  };
+
+  it('adds the exam to the old question instead of storing a copy', async () => {
+    const { state } = await store({ kind: 'link', candidate });
+    expect(state.questions).toHaveLength(0);
+    expect(state.appearances[0]?.question_id).toBe('old');
+    expect(state.events[0]).toMatchObject({ match_type: 'semantic', similarity: 0.97 });
+  });
+
+  it('asks an editor when the answer or options differ, and keeps the embedding', async () => {
+    const { state, remember } = await store({ kind: 'review', candidate });
+    expect(state.questions[0]).toMatchObject({ needs_duplicate_review: true });
+    expect(state.events[0]).toMatchObject({ decision: 'pending', candidate_question_id: 'old' });
+    expect(remember).toHaveBeenCalledWith('q1', expect.objectContaining({ embedding: [1] }));
   });
 });
 

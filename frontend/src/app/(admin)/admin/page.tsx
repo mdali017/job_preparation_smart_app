@@ -1,6 +1,15 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { FileUp, FolderTree, ListChecks, ShieldAlert } from 'lucide-react';
+import {
+  BookOpen,
+  Copy,
+  FileUp,
+  Flag,
+  FolderTree,
+  ListChecks,
+  MessageSquare,
+  ShieldAlert,
+} from 'lucide-react';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
 import { canAccessAdminRoute } from '@/features/auth/utils/roleGuard';
@@ -27,6 +36,30 @@ const ADMIN_SECTIONS = [
     icon: FileUp,
     title: 'ছবি থেকে নোট ও প্রশ্ন',
     description: 'বইয়ের পাতা বা প্রশ্নপত্রের ছবি দিন, তারপর তৈরি নোট ও প্রশ্ন মিলিয়ে প্রকাশ করুন।',
+  },
+  {
+    href: '/admin/duplicates',
+    icon: Copy,
+    title: 'একই রকম প্রশ্ন',
+    description: 'অন্য ভাষায় লেখা একই প্রশ্ন মিলিয়ে এক করুন, অথবা আলাদা বলে রাখুন।',
+  },
+  {
+    href: '/admin/notes',
+    icon: BookOpen,
+    title: 'টপিক নোট',
+    description: 'টপিকের নোট লিখুন বা বদলান। প্রকাশিত প্রশ্ন থেকে AI খসড়াও বানাতে পারবেন।',
+  },
+  {
+    href: '/admin/reports',
+    icon: Flag,
+    title: 'ভুলের রিপোর্ট',
+    description: 'শিক্ষার্থীরা যেসব প্রশ্নে ভুল পেয়েছেন, সেগুলো দেখে ঠিক করুন।',
+  },
+  {
+    href: '/admin/feedback',
+    icon: MessageSquare,
+    title: 'মতামত',
+    description: 'শিক্ষার্থী ও টেস্টারদের পাঠানো মতামত পড়ুন।',
   },
 ] as const;
 

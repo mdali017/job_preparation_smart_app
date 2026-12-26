@@ -191,6 +191,9 @@ export class TaxonomyRepository {
       .select(TOPIC_COLUMNS)
       .single();
 
+    if (error?.code === '23505') {
+      throw new AppError('এই নামের টপিক আগে থেকেই আছে।', 409, 'CONFLICT');
+    }
     if (error || !data) {
       throw new AppError(error?.message ?? 'টপিক তৈরি করা যায়নি', 400, 'BAD_REQUEST');
     }
@@ -206,6 +209,9 @@ export class TaxonomyRepository {
       .select(TOPIC_COLUMNS)
       .single();
 
+    if (error?.code === '23505') {
+      throw new AppError('এই নামের টপিক আগে থেকেই আছে।', 409, 'CONFLICT');
+    }
     if (error || !data) {
       throw new AppError(error?.message ?? 'টপিক আপডেট করা যায়নি', 400, 'BAD_REQUEST');
     }

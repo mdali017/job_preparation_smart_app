@@ -2,6 +2,7 @@ import { backendQuery } from '@/lib/backendQuery';
 import { createClient } from '@/lib/supabase/client';
 import { baseApi } from '@/store/baseApi';
 import type {
+  ApproveSectionPayload,
   CreateImportPayload,
   ImportCursor,
   ImportDetail,
@@ -104,9 +105,23 @@ export const importsApi = baseApi.injectEndpoints({
       invalidatesTags: (result, error, arg) => [...touches(result, error, arg), 'Questions'],
     }),
 
+    decideExamNames: builder.mutation<unknown, InImport<{ eventId: string; accept: boolean }>>({
+      queryFn: ({ importId, eventId, accept }) =>
+        backendQuery(`/imports/${importId}/events/${eventId}/exams`, {
+          method: 'POST',
+          body: { accept },
+        }),
+      invalidatesTags: (result, error, arg) => [...touches(result, error, arg), 'Questions'],
+    }),
+
     reviewSection: builder.mutation<
       unknown,
-      InImport<{ sectionId: string; action: 'save' | 'approve'; input: ReviewSectionPayload }>
+      InImport<
+        { sectionId: string } & (
+          | { action: 'save'; input: ReviewSectionPayload }
+          | { action: 'approve'; input: ApproveSectionPayload }
+        )
+      >
     >({
       queryFn: ({ importId, sectionId, action, input }) =>
         action === 'approve'
@@ -136,6 +151,7 @@ export const {
   useReviewQuestionMutation,
   usePublishQuestionsMutation,
   useDecideDuplicateMutation,
+  useDecideExamNamesMutation,
   useReviewSectionMutation,
   useRejectSectionMutation,
 } = importsApi;

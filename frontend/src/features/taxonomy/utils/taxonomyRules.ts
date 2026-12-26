@@ -1,3 +1,4 @@
+import { normalizeQuestionSegment } from '@/features/questions/utils/questionRules';
 import type {
   ExamDependencyCounts,
   SubjectDependencyCounts,
@@ -5,6 +6,20 @@ import type {
   TopicRow,
   TopicTreeNode,
 } from '../types/taxonomy.types';
+
+/**
+ * Finds a topic of the subject that already has this name. Spaces and punctuation do not
+ * count: "শিল্প বিপ্লব" and "শিল্পবিপ্লব" are one topic.
+ */
+export function findTopicByName<T extends Pick<TopicRow, 'subject_id' | 'name_bn'>>(
+  topics: readonly T[],
+  subjectId: string,
+  name: string
+): T | null {
+  const nameKey = (value: string) => normalizeQuestionSegment(value).replaceAll(' ', '');
+  const wanted = nameKey(name);
+  return topics.find((t) => t.subject_id === subjectId && nameKey(t.name_bn) === wanted) ?? null;
+}
 
 export function validateTaxonomyBanglaName(nameBn: string): string | null {
   const trimmed = nameBn.trim();

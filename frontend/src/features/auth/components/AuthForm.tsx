@@ -23,7 +23,7 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   const isSignup = mode === 'signup';
-  const safeNext = getSafeRedirectPath(nextPath, '/dashboard');
+  const safeNext = getSafeRedirectPath(nextPath, isSignup ? '/onboarding' : '/dashboard');
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,8 +35,8 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
       return;
     }
 
-    if (isSignup && password.length < 6) {
-      setErrorMessage('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+    if (isSignup && password.length < 8) {
+      setErrorMessage('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
       return;
     }
 
@@ -206,7 +206,7 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="কমপক্ষে ৬ অক্ষর"
+            placeholder={isSignup ? 'কমপক্ষে ৮ অক্ষর' : 'আপনার পাসওয়ার্ড'}
             className="w-full min-h-[44px] rounded-lg border border-[var(--border-default)] bg-[var(--bg-muted)] px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--bg-surface)] focus:outline-none"
           />
         </div>

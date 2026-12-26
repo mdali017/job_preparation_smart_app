@@ -1,3 +1,4 @@
+import { noSemanticIndex, type SemanticFinding, type SemanticSearch } from '../dedupe/index.js';
 import {
   computeQuestionTextHash,
   normalizeQuestionSegment,
@@ -14,7 +15,13 @@ import type {
   ImportStatus,
   TaxonomyLookup,
 } from './imports.types.js';
-import { findTopicByTitle, matchLooseAnswers } from './pageLinks.js';
+import {
+  findTopicByTitle,
+  inReadingOrder,
+  isNextPage,
+  joinSplitQuestion,
+  matchLooseAnswers,
+} from './pageLinks.js';
 
 /** Books print "১২" for 2012 and "৯৫" for 1995. */
 export function expandYear(year: number | null): number | null {
@@ -25,6 +32,9 @@ export function expandYear(year: number | null): number | null {
 
 /** Returns why a question cannot be stored, or null when it is complete. */
 export function findQuestionProblem(question: ExtractedQuestion): string | null {
+  if (question.continues_previous) {
+    return 'পাতার শুরুতে আগের পাতার একটি প্রশ্নের বাকি অংশ আছে। আগের পাতা না থাকলে প্রশ্নটি হাতে যোগ করুন।';
+  }
   const name = question.q_no === null ? 'নম্বরহীন একটি প্রশ্ন' : `প্রশ্ন ${toBanglaDigits(question.q_no)}`;
   const options = question.options.filter((o) => o.length > 0);
   if (options.length !== 4 || question.options.length !== 4) {
@@ -69,18 +79,24 @@ async function storeQuestion(
   imp: ImportDto,
   page: ImportPageDto,
   question: ExtractedQuestion,
-  taxonomy: TaxonomyLookup
+  taxonomy: TaxonomyLookup,
+  semantic: SemanticSearch,
+  finding: SemanticFinding | undefined
 ): Promise<void> {
   const fromPaper =
     imp.source_type === 'question_paper' ? paperAppearance(imp, taxonomy, question.q_no) : null;
-  const appearances = mergeAppearances([
-    ...(fromPaper ? [fromPaper] : []),
-    ...question.exam_tags.map((tag) =>
-      resolveExamTag({ label: tag.label, year: expandYear(tag.year) }, taxonomy)
-    ),
-  ]);
+  // Named by an editor in the upload form, against read by the AI from the page.
+  const named = fromPaper ? [fromPaper] : [];
+  const read = question.exam_tags.map((tag) =>
+    resolveExamTag({ label: tag.label, year: expandYear(tag.year) }, taxonomy)
+  );
+  const appearances = mergeAppearances([...named, ...read]);
 
-  const verdict = judgeDuplicate(question, await repository.findSimilar(question.question_text));
+  // Same wording first; only then the same meaning in other words.
+  const byWording = judgeDuplicate(question, await repository.findSimilar(question.question_text));
+  const verdict = byWording.kind === 'new' && finding ? finding.verdict : byWording;
+  const matchType = verdict === byWording && byWording.kind !== 'review' ? 'exact' : 'semantic';
+  const similarityOf = (value: number) => Math.min(1, Number(value.toFixed(4)));
   const event = {
     source_page_no: page.page_no,
     source_q_no: question.q_no,
@@ -88,7 +104,14 @@ async function storeQuestion(
 
   if (verdict.kind === 'link') {
     const { candidate } = verdict;
-    await addAppearances(repository, candidate.id, appearances);
+    const [stored] = await repository.getQuestions([candidate.id]);
+    // Learners already see this question, so what the AI read waits for an editor.
+    const isLive = stored !== undefined && stored.status !== 'draft';
+    await addAppearances(repository, candidate.id, isLive ? named : appearances);
+    const known = isLive
+      ? new Set((await repository.listAppearances([candidate.id])).map((row) => row.exam_key))
+      : null;
+    const waiting = known ? mergeAppearances(read).filter((row) => !known.has(row.exam_key)) : [];
     if (!candidate.correct_option && question.correct_option) {
       // Option order can differ between sources, so translate the answer by its text.
       const answer = normalizeQuestionSegment(
@@ -102,9 +125,10 @@ async function storeQuestion(
       ...event,
       question_id: candidate.id,
       candidate_question_id: candidate.id,
-      match_type: 'exact',
-      similarity: 1,
+      match_type: matchType,
+      similarity: matchType === 'exact' ? 1 : similarityOf(candidate.similarity),
       decision: 'same_question',
+      proposed_appearances: waiting.length > 0 ? waiting : null,
     });
     return;
   }
@@ -141,11 +165,66 @@ async function storeQuestion(
           ...event,
           question_id: questionId,
           candidate_question_id: verdict.candidate.id,
-          match_type: verdict.kind === 'conflict' ? 'exact' : 'semantic',
-          similarity: Math.min(1, Number(verdict.candidate.similarity.toFixed(4))),
+          match_type: matchType,
+          similarity: similarityOf(verdict.candidate.similarity),
           decision: 'pending',
         }),
+    finding ? semantic.remember(questionId, finding) : null,
   ]);
+}
+
+/** Stores questions split over two pages, once both pages have been read. */
+async function storeSplitQuestions(
+  repository: ImportsRepository,
+  imp: ImportDto,
+  pageNo: number,
+  taxonomy: TaxonomyLookup,
+  semantic: SemanticSearch
+): Promise<void> {
+  const pages = inReadingOrder(await repository.listPagesWithOutput(imp.id));
+  for (const [index, page] of pages.entries()) {
+    const previous = pages[index - 1];
+    if (!previous || !isNextPage(previous, page)) continue;
+    if (previous.page_no !== pageNo && page.page_no !== pageNo) continue;
+
+    const tail = previous.raw_output?.questions.at(-1);
+    const head = page.raw_output?.questions[0];
+    const joined = joinSplitQuestion(tail, head);
+    if (!tail || !head || !joined || findQuestionProblem(joined)) continue;
+
+    // Reading only the second page again must not store the question twice.
+    const stem = normalizeQuestionSegment(joined.question_text);
+    const [stored, events] = await Promise.all([
+      repository.listImportQuestions(imp.id),
+      repository.listEvents(imp.id),
+    ]);
+    const known =
+      stored.some(
+        (q) =>
+          q.source_page_no === previous.page_no &&
+          normalizeQuestionSegment(q.question_text) === stem
+      ) ||
+      events.some(
+        (e) =>
+          joined.q_no !== null &&
+          e.source_page_no === previous.page_no &&
+          e.source_q_no === joined.q_no
+      );
+    if (!known) {
+      const [finding] = await semantic.lookup([joined]);
+      await storeQuestion(repository, imp, previous, joined, taxonomy, semantic, finding);
+    }
+    const parts = [
+      { page: previous, problem: findQuestionProblem(tail) },
+      { page, problem: findQuestionProblem(head) },
+    ];
+    for (const part of parts) {
+      await repository.savePageIssues(
+        part.page.id,
+        part.page.issues.filter((issue) => issue !== part.problem)
+      );
+    }
+  }
 }
 
 /** Stores what was read from one page. Everything lands as a draft for an editor. */
@@ -154,7 +233,8 @@ export async function storePageExtraction(
   imp: ImportDto,
   page: ImportPageDto,
   extraction: PageExtraction,
-  method: ExtractionMethod
+  method: ExtractionMethod,
+  semantic: SemanticSearch = noSemanticIndex
 ): Promise<void> {
   const taxonomy = await repository.loadTaxonomy();
   await repository.clearPageDrafts(imp.id, page.page_no);
@@ -178,12 +258,12 @@ export async function storePageExtraction(
     }))
   );
 
-  const issues: string[] = [];
+  const issues = extraction.questions.flatMap((q) => findQuestionProblem(q) ?? []);
+  const complete = extraction.questions.filter((q) => findQuestionProblem(q) === null);
+  const findings = await semantic.lookup(complete);
   // One at a time: a later question on the page may repeat an earlier one.
-  for (const question of extraction.questions) {
-    const problem = findQuestionProblem(question);
-    if (problem) issues.push(problem);
-    else await storeQuestion(repository, imp, page, question, taxonomy);
+  for (const [index, question] of complete.entries()) {
+    await storeQuestion(repository, imp, page, question, taxonomy, semantic, findings[index]);
   }
 
   await repository.savePageResult(page.id, {
@@ -192,15 +272,17 @@ export async function storePageExtraction(
     issues,
     loose_answers: extraction.loose_answers,
   });
+  await storeSplitQuestions(repository, imp, page.page_no, taxonomy, semantic);
   await refreshImport(repository, imp.id);
 }
 
 /** Shares answers between pages and recounts progress. Safe to run any number of times. */
 export async function refreshImport(repository: ImportsRepository, importId: string): Promise<void> {
-  const [pages, questions, sections] = await Promise.all([
+  const [pages, questions, sections, events] = await Promise.all([
     repository.listPages(importId),
     repository.listImportQuestions(importId),
     repository.listSections(importId),
+    repository.listEvents(importId),
   ]);
 
   for (const match of matchLooseAnswers(pages, questions)) {
@@ -210,7 +292,9 @@ export async function refreshImport(repository: ImportsRepository, importId: str
   const done = pages.filter((p) => p.status === 'done').length;
   const failed = pages.filter((p) => p.status === 'failed').length;
   const finished = done + failed === pages.length;
-  const reviewed = [...questions, ...sections].every((row) => row.status !== 'draft');
+  const reviewed =
+    [...questions, ...sections].every((row) => row.status !== 'draft') &&
+    events.every((event) => !event.proposed_appearances);
   const finalStatus: ImportStatus = done === 0 ? 'failed' : reviewed ? 'done' : 'review';
   await repository.updateImport(importId, {
     done_pages: done,

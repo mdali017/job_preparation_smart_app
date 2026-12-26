@@ -13,6 +13,13 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional().default(''),
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().min(1).default('gemini-3.8-flash'),
+  GEMINI_FALLBACK_MODEL: z.string().default('gemini-3.6-flash'),
+  GEMINI_EMBEDDING_MODEL: z.string().min(1).default('gemini-embedding-2'),
+  /** Only the end-to-end tests point this somewhere else. */
+  GEMINI_API_BASE: z.string().url().default('https://generativelanguage.googleapis.com'),
+  /** How many proxies stand in front of the server, e.g. 1 on Render or Railway. */
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  SENTRY_DSN: z.string().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

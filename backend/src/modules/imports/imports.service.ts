@@ -2,13 +2,16 @@ import { isGeminiConfigured } from '../../core/ai/geminiClient.js';
 import { env } from '../../core/config/env.js';
 import { createUserSupabaseClient } from '../../core/database/supabaseClient.js';
 import { AppError } from '../../core/errors/AppError.js';
-import { ArticlesService } from '../articles/index.js';
+import type { Actor } from '../../core/http/actorHandler.js';
+import { ArticlesService, assertPublishable } from '../articles/index.js';
+import { createSemanticSearch } from '../dedupe/index.js';
 import { QuestionsService } from '../questions/index.js';
 import { buildExtractionPrompt } from './extractionPrompt.js';
 import { importRunner, type ImportRunner } from './importRunner.js';
 import { ImportsRepository } from './imports.repository.js';
 import {
   toBanglaDigits,
+  type ApproveSectionInput,
   type CreateImportInput,
   type ReviewQuestionInput,
   type ReviewSectionInput,
@@ -23,11 +26,6 @@ import type {
 import { addAppearances, refreshImport, storePageExtraction } from './pageProcessor.js';
 import { questionsOfSection } from './pageLinks.js';
 import { parseExtraction } from './parseExtraction.js';
-
-export interface StaffActor {
-  userId: string;
-  accessToken: string;
-}
 
 /** Why a question cannot go live yet, or null when it can. */
 export function findPublishBlocker(
@@ -50,7 +48,9 @@ export class ImportsService {
     private readonly articles = new ArticlesService(),
     private readonly runner: Pick<ImportRunner, 'start'> = importRunner,
     private readonly repositoryFor = (accessToken: string) =>
-      new ImportsRepository(createUserSupabaseClient(accessToken))
+      new ImportsRepository(createUserSupabaseClient(accessToken)),
+    private readonly semanticFor = (accessToken: string) =>
+      createSemanticSearch(createUserSupabaseClient(accessToken))
   ) {}
 
   getSetup() {
@@ -64,7 +64,7 @@ export class ImportsService {
     };
   }
 
-  async create(actor: StaffActor, input: CreateImportInput): Promise<ImportDto> {
+  async create(actor: Actor, input: CreateImportInput): Promise<ImportDto> {
     const repository = this.repositoryFor(actor.accessToken);
     const stored = await repository.listStoredFiles(input.id);
     if (input.pages.some((page) => !stored.has(page.image_path))) {
@@ -101,7 +101,7 @@ export class ImportsService {
   }
 
   list(
-    actor: StaffActor,
+    actor: Actor,
     query: { limit: number; cursorCreatedAt?: string | undefined; cursorId?: string | undefined }
   ) {
     const cursor =
@@ -111,7 +111,7 @@ export class ImportsService {
     return this.repositoryFor(actor.accessToken).listImports(query.limit, cursor);
   }
 
-  async getDetail(actor: StaffActor, importId: string): Promise<ImportDetailDto> {
+  async getDetail(actor: Actor, importId: string): Promise<ImportDetailDto> {
     const repository = this.repositoryFor(actor.accessToken);
     const imp = await repository.getImport(importId);
     const [pages, sections, questions, events] = await Promise.all([
@@ -143,7 +143,7 @@ export class ImportsService {
   }
 
   /** Queues every unread page for Gemini; `pageNo` also re-reads one finished page. */
-  async process(actor: StaffActor, importId: string, pageNo?: number): Promise<void> {
+  async process(actor: Actor, importId: string, pageNo?: number): Promise<void> {
     if (!isGeminiConfigured()) {
       throw new AppError(
         'জেমিনি API key দেওয়া নেই। backend/.env ফাইলে GEMINI_API_KEY বসান, অথবা কপি-পেস্ট ব্যবহার করুন।',
@@ -170,7 +170,7 @@ export class ImportsService {
     this.runner.start(importId);
   }
 
-  async paste(actor: StaffActor, importId: string, pageNo: number, text: string): Promise<void> {
+  async paste(actor: Actor, importId: string, pageNo: number, text: string): Promise<void> {
     const extraction = parseExtraction(text);
     const repository = this.repositoryFor(actor.accessToken);
     const imp = await repository.getImport(importId);
@@ -178,7 +178,8 @@ export class ImportsService {
     if (page.status === 'processing') {
       throw new AppError('জেমিনি এখন এই পাতাটি পড়ছে। একটু পরে চেষ্টা করুন।', 409, 'CONFLICT');
     }
-    await storePageExtraction(repository, imp, page, extraction, 'paste');
+    const semantic = this.semanticFor(actor.accessToken);
+    await storePageExtraction(repository, imp, page, extraction, 'paste', semantic);
   }
 
   private async findPage(
@@ -204,7 +205,7 @@ export class ImportsService {
   }
 
   async reviewQuestion(
-    actor: StaffActor,
+    actor: Actor,
     importId: string,
     questionId: string,
     input: ReviewQuestionInput
@@ -241,7 +242,7 @@ export class ImportsService {
 
   /** Publishes the listed drafts an editor has checked; anything incomplete stays a draft. */
   async publishMany(
-    actor: StaffActor,
+    actor: Actor,
     importId: string,
     questionIds: readonly string[]
   ): Promise<{ published: number; skipped: number }> {
@@ -262,8 +263,30 @@ export class ImportsService {
     return { published: ready.length, skipped: wanted.size - ready.length };
   }
 
+  /** Adds the exam names the AI read to a published question, or drops them. */
+  async decideExamNames(
+    actor: Actor,
+    importId: string,
+    eventId: string,
+    accept: boolean
+  ): Promise<void> {
+    const repository = this.repositoryFor(actor.accessToken);
+    const waiting = await repository.getProposedAppearances(importId, eventId);
+    if (!waiting) throw new AppError('এই নামগুলোর সিদ্ধান্ত আগেই নেওয়া হয়েছে', 409, 'CONFLICT');
+    if (accept) {
+      await addAppearances(repository, waiting.question_id, waiting.appearances);
+      await repository.writeAudit(waiting.question_id, actor.userId, 'add_exams', {
+        import_id: importId,
+        exams: waiting.appearances.map((row) => row.source_label),
+      });
+    }
+    // Last, so that names are never lost halfway; adding them twice changes nothing.
+    await repository.clearProposedAppearances(eventId);
+    await refreshImport(repository, importId);
+  }
+
   async decideDuplicate(
-    actor: StaffActor,
+    actor: Actor,
     importId: string,
     questionId: string,
     decision: 'same_question' | 'different_question'
@@ -299,7 +322,7 @@ export class ImportsService {
   }
 
   async saveSection(
-    actor: StaffActor,
+    actor: Actor,
     importId: string,
     sectionId: string,
     input: ReviewSectionInput
@@ -308,16 +331,13 @@ export class ImportsService {
   }
 
   async approveSection(
-    actor: StaffActor,
+    actor: Actor,
     importId: string,
     sectionId: string,
-    input: ReviewSectionInput
+    { existing_note, ...input }: ApproveSectionInput
   ): Promise<void> {
     if (!input.topic_id) throw new AppError('নোটের টপিক নির্বাচন করুন।', 400, 'BAD_REQUEST');
-    if (input.blocks.length === 0) throw new AppError('নোটটি খালি।', 400, 'BAD_REQUEST');
-    if (input.blocks.some((block) => block.check_note)) {
-      throw new AppError('"যাচাই করুন" চিহ্নিত তথ্যগুলো আগে ঠিক করুন।', 400, 'BAD_REQUEST');
-    }
+    assertPublishable(input.blocks);
     const repository = this.repositoryFor(actor.accessToken);
     const section = await repository.updateDraftSection(importId, sectionId, {
       ...input,
@@ -326,13 +346,17 @@ export class ImportsService {
       reviewed_at: new Date().toISOString(),
     });
     try {
-      await this.articles.publishSection(actor.accessToken, actor.userId, {
-        topic_id: input.topic_id,
-        title: input.title_bn,
-        summary: input.summary,
-        importance: input.importance,
-        blocks: input.blocks,
-      });
+      await this.articles.publishSection(
+        actor,
+        {
+          topic_id: input.topic_id,
+          title: input.title_bn,
+          summary: input.summary,
+          importance: input.importance,
+          blocks: input.blocks,
+        },
+        existing_note
+      );
     } catch (error) {
       await repository.reopenSection(section.id);
       throw error;
@@ -368,7 +392,7 @@ export class ImportsService {
     }
   }
 
-  async rejectSection(actor: StaffActor, importId: string, sectionId: string): Promise<void> {
+  async rejectSection(actor: Actor, importId: string, sectionId: string): Promise<void> {
     const repository = this.repositoryFor(actor.accessToken);
     await repository.updateDraftSection(importId, sectionId, {
       status: 'rejected',

@@ -42,7 +42,7 @@ export async function SignedInPage({ path, back, staffOnly = false, children }: 
           <>
             <Link
               href={back.href}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)] sm:px-3.5"
             >
               <ArrowLeft aria-hidden="true" className="h-4 w-4" />
               {back.label}

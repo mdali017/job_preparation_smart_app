@@ -38,6 +38,10 @@ describe('roleGuard', () => {
     expect(getSafeRedirectPath('https://evil.com')).toBe('/dashboard');
     expect(getSafeRedirectPath('//evil.com')).toBe('/dashboard');
     expect(getSafeRedirectPath('/\\evil')).toBe('/dashboard');
+    for (const hidden of ['/\t/evil.com', '/\n/evil.com', '/\r//evil.com', ' //evil.com', 'javascript:alert(1)']) {
+      expect(getSafeRedirectPath(hidden)).toBe('/dashboard');
+    }
+    expect(getSafeRedirectPath('/practice?subject=1#top')).toBe('/practice?subject=1#top');
     expect(getSafeRedirectPath(null)).toBe('/dashboard');
   });
 });

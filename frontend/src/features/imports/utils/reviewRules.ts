@@ -13,6 +13,8 @@ export function findPublishBlocker(
 export interface ReviewCounts {
   notesLeft: number;
   questionsLeft: number;
+  /** Published questions with exam names that wait for a decision. */
+  examsLeft: number;
   ready: number;
   alreadyInBank: number;
 }
@@ -23,6 +25,9 @@ export function countReview(detail: ImportDetail, pageNo?: number): ReviewCounts
   return {
     notesLeft: detail.sections.filter((s) => s.status === 'draft' && onPage(s.page_no)).length,
     questionsLeft: drafts.length,
+    examsLeft: detail.dedupe_events.filter(
+      (e) => e.proposed_appearances && onPage(e.source_page_no)
+    ).length,
     ready: drafts.filter((q) => findPublishBlocker(q) === null).length,
     alreadyInBank: detail.dedupe_events.filter(
       (e) => e.decision === 'same_question' && onPage(e.source_page_no)

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Noto_Sans_Bengali } from 'next/font/google';
+import { FeedbackFooter } from '@/features/feedback/components/FeedbackFooter';
 import { StoreProvider } from '@/store/StoreProvider';
 import './globals.css';
 
@@ -39,7 +40,10 @@ export default function RootLayout({
       className={`${inter.variable} ${notoSansBengali.variable} ${jetbrainsMono.variable}`}
     >
       <body>
-        <StoreProvider>{children}</StoreProvider>
+        <StoreProvider>
+          {children}
+          <FeedbackFooter />
+        </StoreProvider>
       </body>
     </html>
   );

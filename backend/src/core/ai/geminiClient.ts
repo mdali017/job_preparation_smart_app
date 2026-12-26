@@ -1,7 +1,7 @@
 import { env } from '../config/env.js';
+import { logger } from '../logger/logger.js';
 
-const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/interactions';
-const REQUEST_TIMEOUT_MS = 180_000;
+const REQUEST_TIMEOUT_MS = 120_000;
 
 export type GeminiErrorKind = 'not_configured' | 'invalid_key' | 'daily_quota' | 'rate_limit' | 'transient' | 'bad_request';
 
@@ -20,6 +20,7 @@ export interface GeminiResult {
   text: string;
   inputTokens: number;
   outputTokens: number;
+  model: string;
 }
 
 export function isGeminiConfigured(): boolean {
@@ -58,31 +59,69 @@ export function readGeminiText(payload: unknown): string {
     .join('');
 }
 
-export async function readImageWithGemini(
+interface PageImage {
+  base64: string;
+  mimeType: string;
+}
+
+type InputPart =
+  | { type: 'text'; text: string }
+  | { type: 'image'; data: string; mime_type: string };
+
+export function readImageWithGemini(
   prompt: string,
-  image: { base64: string; mimeType: string },
+  image: PageImage,
   fetchImpl: typeof fetch = fetch
 ): Promise<GeminiResult> {
+  const input: InputPart[] = [
+    { type: 'text', text: prompt },
+    { type: 'image', data: image.base64, mime_type: image.mimeType },
+  ];
+  return askForJson(input, fetchImpl);
+}
+
+export function writeWithGemini(
+  prompt: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<GeminiResult> {
+  return askForJson([{ type: 'text', text: prompt }], fetchImpl);
+}
+
+/** Asks the main model, and the fallback model when that one does not respond. */
+async function askForJson(input: InputPart[], fetchImpl: typeof fetch): Promise<GeminiResult> {
   if (!isGeminiConfigured()) {
     throw new GeminiError('not_configured', 'backend/.env ফাইলে GEMINI_API_KEY দেওয়া নেই।');
   }
+  const model = env.GEMINI_MODEL;
+  const fallback = env.GEMINI_FALLBACK_MODEL.trim();
+  try {
+    return await requestJson(model, input, fetchImpl);
+  } catch (error) {
+    const overloaded = error instanceof GeminiError && error.kind === 'transient';
+    if (!overloaded || !fallback || fallback === model) throw error;
+    logger.warn('Gemini model did not respond, trying the fallback', { model, fallback });
+    return requestJson(fallback, input, fetchImpl);
+  }
+}
 
+async function requestJson(
+  model: string,
+  input: InputPart[],
+  fetchImpl: typeof fetch
+): Promise<GeminiResult> {
   let response: Response;
   try {
-    response = await fetchImpl(ENDPOINT, {
+    response = await fetchImpl(`${env.GEMINI_API_BASE}/v1beta/interactions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': env.GEMINI_API_KEY.trim(),
       },
       body: JSON.stringify({
-        model: env.GEMINI_MODEL,
+        model,
         // Nothing here needs a follow-up turn, so do not keep the page on Google's side.
         store: false,
-        input: [
-          { type: 'text', text: prompt },
-          { type: 'image', data: image.base64, mime_type: image.mimeType },
-        ],
+        input,
         response_format: { type: 'text', mime_type: 'application/json' },
       }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -105,5 +144,6 @@ export async function readImageWithGemini(
     text,
     inputTokens: Number(usage.total_input_tokens) || 0,
     outputTokens: Number(usage.total_output_tokens) || 0,
+    model,
   };
 }

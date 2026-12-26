@@ -14,8 +14,8 @@ export const optionKeySchema = z.enum(['a', 'b', 'c', 'd']);
 export const explanationSourceSchema = z.enum(['manual', 'ai', 'imported']);
 
 export const appearanceInputSchema = z.object({
-  exam_id: z.string().uuid().nullable().optional(),
-  exam_edition_id: z.string().uuid().nullable().optional(),
+  exam_id: z.guid().nullable().optional(),
+  exam_edition_id: z.guid().nullable().optional(),
   year: z.number().int().min(1971).max(2100).nullable().optional(),
   question_number: z.number().int().min(1).max(500).nullable().optional(),
   source_label: z.string().trim().max(300).nullable().optional(),
@@ -23,8 +23,8 @@ export const appearanceInputSchema = z.object({
 });
 
 export const saveQuestionSchema = z.object({
-  subject_id: z.string().uuid().nullable().optional(),
-  topic_id: z.string().uuid().nullable().optional(),
+  subject_id: z.guid().nullable().optional(),
+  topic_id: z.guid().nullable().optional(),
   passage: z
     .string()
     .trim()
@@ -54,16 +54,16 @@ export const saveQuestionSchema = z.object({
 
 export const listQuestionsQuerySchema = z.object({
   search: z.string().trim().optional(),
-  examId: z.string().uuid().optional(),
-  subjectId: z.string().uuid().optional(),
-  topicId: z.string().uuid().optional(),
+  examId: z.guid().optional(),
+  subjectId: z.guid().optional(),
+  topicId: z.guid().optional(),
   status: questionStatusSchema.optional(),
   language: questionLanguageSchema.optional(),
   answerVerified: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional(),
-  cursorCreatedAt: z.string().optional(),
-  cursorId: z.string().uuid().optional(),
+  cursorCreatedAt: z.string().datetime({ offset: true }).optional(),
+  cursorId: z.guid().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(25),
 });
