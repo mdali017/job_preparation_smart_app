@@ -42,6 +42,18 @@ export class AuthController {
     }
   };
 
+  deleteMe = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.authUser) {
+        throw new AppError('অনুগ্রহ করে লগইন করুন', 401, 'UNAUTHORIZED');
+      }
+      await this.service.deleteMyAccount(req.authUser.id, req.authUser.accessToken);
+      res.status(200).json({ deleted: true });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   adminCheck = (_req: Request, res: Response): void => {
     res.status(200).json({ authorized: true });
   };

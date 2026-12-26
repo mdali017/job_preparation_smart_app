@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useGetQuestionMetadataQuery } from '@/features/questions/api/questionsApi';
 import { useCreateTopicMutation } from '../api/taxonomyApi';
-import { findTopicByName } from '../utils/taxonomyRules';
+import { findTopicByName, indentedTopicName } from '../utils/taxonomyRules';
 import { errorText } from '@/lib/backendQuery';
 import { Button, ErrorNote, FIELD, LABEL } from '@/components/ui/formControls';
 
@@ -76,7 +76,7 @@ export function TopicPicker({ topicId, subjectId, suggestedName = '', onChange }
                 <optgroup key={subject.id} label={subject.name_bn}>
                   {topics.map((topic) => (
                     <option key={topic.id} value={topic.id}>
-                      {topic.name_bn}
+                      {indentedTopicName(topic)}
                     </option>
                   ))}
                 </optgroup>

@@ -9,6 +9,11 @@ export interface TopicTreeNode extends TopicRow {
   children: TopicTreeNode[];
 }
 
+/** A topic in tree order; `depth` 0 is directly below the subject. */
+export interface ListedTopic extends TopicRow {
+  depth: number;
+}
+
 export interface TaxonomyTreeData {
   exams: ExamRow[];
   subjects: SubjectRow[];

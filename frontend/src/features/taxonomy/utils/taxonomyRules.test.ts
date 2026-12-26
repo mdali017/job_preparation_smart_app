@@ -5,6 +5,8 @@ import {
   getDeleteExamBlockReason,
   getDeleteSubjectBlockReason,
   getDeleteTopicBlockReason,
+  indentedTopicName,
+  listTopicsAsTree,
   swapSortOrderPair,
   validateTaxonomyBanglaName,
 } from './taxonomyRules';
@@ -98,6 +100,35 @@ describe('taxonomy tree, naming, and reorder helpers', () => {
     expect(tree[0]?.name_bn).toBe('সন্ধি');
     expect(tree[0]?.children).toHaveLength(1);
     expect(tree[0]?.children[0]?.name_bn).toBe('স্বরসন্ধি');
+  });
+
+  it('lists every topic right below its parent', () => {
+    const topic = (id: string, parent_id: string | null, sort_order: number): TopicRow => ({
+      id,
+      subject_id: id.startsWith('m') ? 'math' : 'bangla',
+      parent_id,
+      name_bn: id,
+      name_en: null,
+      sort_order,
+      created_at: '',
+      updated_at: '',
+    });
+    const listed = listTopicsAsTree([
+      topic('grammar', null, 1),
+      topic('m-algebra', null, 1),
+      topic('poems', 'literature', 1),
+      topic('sandhi', 'grammar', 1),
+      topic('literature', null, 2),
+      topic('samas', 'grammar', 2),
+    ]);
+    expect(listed.map(indentedTopicName)).toEqual([
+      'grammar',
+      '\u2003sandhi',
+      '\u2003samas',
+      'literature',
+      '\u2003poems',
+      'm-algebra',
+    ]);
   });
 
   it('swaps sort_order cleanly when moving items up or down', () => {

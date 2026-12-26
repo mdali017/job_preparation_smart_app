@@ -16,6 +16,7 @@ export function createAuthRouter(): Router {
   router.use(requireAuth, authRateLimit);
   router.get('/me', controller.getMe);
   router.patch('/me', controller.updateMe);
+  router.delete('/me', controller.deleteMe);
   router.get('/admin-check', requireRole(STAFF_ROLES), controller.adminCheck);
 
   return router;

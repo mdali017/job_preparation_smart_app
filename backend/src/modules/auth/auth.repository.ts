@@ -1,5 +1,9 @@
-import { createUserSupabaseClient } from '../../core/database/supabaseClient.js';
+import {
+  createUserSupabaseClient,
+  getSupabaseAdminClient,
+} from '../../core/database/supabaseClient.js';
 import { AppError } from '../../core/errors/AppError.js';
+import { logger } from '../../core/logger/logger.js';
 import type { ProfileDto, UpdateProfileInput } from './auth.types.js';
 
 const PROFILE_COLUMNS =
@@ -39,5 +43,12 @@ export class AuthRepository {
     }
 
     return data as ProfileDto;
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    const { error } = await getSupabaseAdminClient().auth.admin.deleteUser(userId);
+    if (!error) return;
+    logger.error('Account could not be deleted', { message: error.message });
+    throw new AppError('অ্যাকাউন্ট মোছা যায়নি। একটু পরে আবার চেষ্টা করুন।', 503, 'SERVICE_UNAVAILABLE');
   }
 }

@@ -10,6 +10,7 @@ const PROTECTED_LEARNER_PREFIXES = [
   '/articles',
   '/progress',
   '/settings',
+  '/reset-password',
 ] as const;
 
 const INSIDE = 'http://inside.invalid';

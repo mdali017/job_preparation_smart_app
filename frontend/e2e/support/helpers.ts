@@ -35,6 +35,12 @@ export async function login(page: Page, user: TestUser, next = '/dashboard'): Pr
   await expect(page).toHaveURL(new RegExp(next.replace(/[?].*$/, '')));
 }
 
+/** The link in the last "forgot password" mail to this address, or null without one. */
+export async function recoveryLink(email: string): Promise<string | null> {
+  const response = await fetch(`${SUPABASE}/test/recovery-link?email=${encodeURIComponent(email)}`);
+  return ((await response.json()) as { link: string | null }).link;
+}
+
 export const option = (page: Page, letter: 'ক' | 'খ' | 'গ' | 'ঘ') =>
   page.getByRole('button', { name: new RegExp(`^${letter}\\.`) });
 

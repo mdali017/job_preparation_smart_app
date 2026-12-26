@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MessageSquare } from 'lucide-react';
 import { Button, ErrorNote, LABEL, TEXT_AREA } from '@/components/ui/formControls';
@@ -52,14 +53,22 @@ export function FeedbackFooter() {
           </div>
         </form>
       ) : (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--color-primary-hover)]"
-        >
-          <MessageSquare aria-hidden="true" className="h-4 w-4" />
-          মতামত দিন
-        </button>
+        <div className="flex flex-wrap items-center gap-x-5 text-sm text-[var(--text-secondary)]">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="inline-flex min-h-[44px] items-center gap-2 font-semibold hover:text-[var(--color-primary-hover)]"
+          >
+            <MessageSquare aria-hidden="true" className="h-4 w-4" />
+            মতামত দিন
+          </button>
+          <Link href="/privacy" className="inline-flex min-h-[44px] items-center hover:underline">
+            গোপনীয়তা নীতি
+          </Link>
+          <Link href="/terms" className="inline-flex min-h-[44px] items-center hover:underline">
+            ব্যবহারের শর্ত
+          </Link>
+        </div>
       )}
     </footer>
   );

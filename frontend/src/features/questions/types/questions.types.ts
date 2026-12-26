@@ -6,6 +6,7 @@ import type {
   QuestionLanguage,
   QuestionStatus,
 } from '@/types/database.types';
+import type { ListedTopic } from '@/features/taxonomy/types/taxonomy.types';
 
 export type QuestionRow = Database['public']['Tables']['questions']['Row'];
 export type QuestionAppearanceRow = Database['public']['Tables']['question_appearances']['Row'];
@@ -13,7 +14,6 @@ export type QuestionAuditLogRow = Database['public']['Tables']['question_audit_l
 export type ExamEditionRow = Database['public']['Tables']['exam_editions']['Row'];
 export type ExamRow = Database['public']['Tables']['exams']['Row'];
 export type SubjectRow = Database['public']['Tables']['subjects']['Row'];
-export type TopicRow = Database['public']['Tables']['topics']['Row'];
 
 export type { ExplanationSource, OptionKey, QuestionDifficulty, QuestionLanguage, QuestionStatus };
 
@@ -82,5 +82,5 @@ export interface QuestionMetadata {
   exams: ExamRow[];
   editions: ExamEditionRow[];
   subjects: SubjectRow[];
-  topics: TopicRow[];
+  topics: ListedTopic[];
 }

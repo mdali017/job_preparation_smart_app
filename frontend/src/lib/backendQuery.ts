@@ -30,14 +30,17 @@ export function readBackendError(body: unknown): string {
 const BACKEND_OFF: { error: QueryError } = {
   error: {
     status: 503,
-    data: 'ব্যাকএন্ড সার্ভার চালু নেই। backend ফোল্ডারে "npm run dev" চালিয়ে আবার চেষ্টা করুন।',
+    data:
+      process.env.NODE_ENV === 'development'
+        ? 'ব্যাকএন্ড সার্ভার চালু নেই। backend ফোল্ডারে "npm run dev" চালিয়ে আবার চেষ্টা করুন।'
+        : 'সার্ভার থেকে সাড়া আসছে না। এক মিনিট পর আবার চেষ্টা করুন।',
   },
 };
 
 /** Calls the backend API as the signed-in user, in the shape RTK Query's `queryFn` expects. */
 export async function backendQuery<T>(
   path: string,
-  init: { method?: 'GET' | 'POST' | 'PUT'; body?: unknown } = {}
+  init: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown } = {}
 ): Promise<QueryResult<T>> {
   const {
     data: { session },

@@ -39,7 +39,9 @@ const EXTRA_QUESTIONS = `
   )
     SELECT t.subject_id, t.id, t.name_bn || ', নমুনা প্রশ্ন ' || n,
            '["প্রথম", "দ্বিতীয়", "তৃতীয়", "চতুর্থ"]', 'b', 'দ্বিতীয়টি সঠিক।', 'published', true
-    FROM topics t CROSS JOIN generate_series(1, 30) n;
+    FROM topics t CROSS JOIN generate_series(1, 30) n
+    -- Only a few topics: most of the real list has no questions here, as in a young app.
+    WHERE t.name_bn LIKE '%: পরীক্ষার টপিক' OR t.id IN (SELECT topic_id FROM questions);
 `;
 
 export async function createDatabase() {

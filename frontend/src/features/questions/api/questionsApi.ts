@@ -1,4 +1,5 @@
 import { baseApi } from '@/store/baseApi';
+import { listTopicsAsTree } from '@/features/taxonomy/utils/taxonomyRules';
 import { loadExamHistory } from '@/lib/examHistory';
 import { createClient } from '@/lib/supabase/client';
 import type { Json } from '@/types/database.types';
@@ -77,7 +78,7 @@ export const questionsApi = baseApi.injectEndpoints({
               exams: examsRes.data ?? [],
               editions: editionsRes.data ?? [],
               subjects: subjectsRes.data ?? [],
-              topics: topicsRes.data ?? [],
+              topics: listTopicsAsTree(topicsRes.data ?? []),
             },
           };
         } catch (error) {

@@ -12,6 +12,7 @@ import {
   Search,
 } from 'lucide-react';
 import { RepeatBadge } from '@/components/question/RepeatBadge';
+import { indentedTopicName } from '@/features/taxonomy/utils/taxonomyRules';
 import {
   useGetExamHistoryQuery,
   useGetQuestionMetadataQuery,
@@ -205,7 +206,7 @@ export function QuestionsListView() {
             <option value="">সব টপিক</option>
             {filteredTopics.map((topic) => (
               <option key={topic.id} value={topic.id}>
-                {topic.name_bn}
+                {indentedTopicName(topic)}
               </option>
             ))}
           </select>

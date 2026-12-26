@@ -51,7 +51,9 @@ export function NotesAdminView() {
                       href={`/admin/notes/${topic.id}`}
                       className="flex min-h-[48px] items-center gap-3 text-base text-[var(--text-primary)] hover:text-[var(--color-primary-hover)]"
                     >
-                      <span className="flex-1">{topic.name_bn}</span>
+                      <span className="flex-1" style={{ paddingLeft: `${topic.depth * 1.25}rem` }}>
+                        {topic.name_bn}
+                      </span>
                       <Importance value={note?.importance ?? 0} />
                       <span
                         className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Loader2, LogIn, UserPlus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { useHydrated } from '@/lib/useHydrated';
 import { getSafeRedirectPath } from '../utils/roleGuard';
 
 const SIGN_UP_ERRORS: Record<string, string> = {
@@ -17,17 +18,18 @@ const SIGN_UP_ERRORS: Record<string, string> = {
 interface AuthFormProps {
   mode: 'login' | 'signup';
   nextPath?: string;
+  /** What to say on arrival, e.g. after a link that no longer works. */
+  error?: string;
+  notice?: string;
 }
 
-export function AuthForm({ mode, nextPath }: AuthFormProps) {
+export function AuthForm({ mode, nextPath, error: initialError, notice }: AuthFormProps) {
   const router = useRouter();
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const hydrated = useHydrated();
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialError ?? null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(notice ?? null);
 
   const isSignup = mode === 'signup';
   const safeNext = getSafeRedirectPath(nextPath, isSignup ? '/onboarding' : '/dashboard');
@@ -37,7 +39,12 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
     setErrorMessage(null);
     setInfoMessage(null);
 
-    if (!email.trim() || !password) {
+    // Read from the page itself: browsers may fill these in before React is listening.
+    const fields = new FormData(event.currentTarget);
+    const email = String(fields.get('email')).trim();
+    const password = String(fields.get('password'));
+
+    if (!email || !password) {
       setErrorMessage('ইমেইল এবং পাসওয়ার্ড দিন।');
       return;
     }
@@ -53,11 +60,11 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
 
       if (isSignup) {
         const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
+          email,
           password,
           options: {
             data: {
-              full_name: fullName.trim() || undefined,
+              full_name: String(fields.get('full_name')).trim() || undefined,
             },
             emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
           },
@@ -80,10 +87,7 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
         return;
       }
 
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
 
       if (error) {
         setErrorMessage('ইমেইল বা পাসওয়ার্ড সঠিক নয়।');
@@ -172,8 +176,6 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
               name="full_name"
               type="text"
               autoComplete="name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
               placeholder="যেমন: তানভীর আহমেদ"
               className="w-full min-h-[44px] rounded-lg border border-[var(--border-default)] bg-[var(--bg-muted)] px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--bg-surface)] focus:outline-none"
             />
@@ -193,8 +195,6 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
             type="email"
             autoComplete="email"
             required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
             placeholder="name@example.com"
             className="w-full min-h-[44px] rounded-lg border border-[var(--border-default)] bg-[var(--bg-muted)] px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--bg-surface)] focus:outline-none"
           />
@@ -213,16 +213,23 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
             type="password"
             autoComplete={isSignup ? 'new-password' : 'current-password'}
             required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
             placeholder={isSignup ? 'কমপক্ষে ৮ অক্ষর' : 'আপনার পাসওয়ার্ড'}
             className="w-full min-h-[44px] rounded-lg border border-[var(--border-default)] bg-[var(--bg-muted)] px-3.5 py-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:bg-[var(--bg-surface)] focus:outline-none"
           />
         </div>
 
+        {isSignup ? null : (
+          <Link
+            href="/forgot-password"
+            className="-my-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-[var(--color-primary-hover)] hover:underline"
+          >
+            পাসওয়ার্ড ভুলে গেছেন?
+          </Link>
+        )}
+
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !hydrated}
           className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-base font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? (
@@ -281,6 +288,17 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
         >
           {isSignup ? 'লগইন করুন' : 'নতুন অ্যাকাউন্ট খুলুন'}
         </Link>
+      </p>
+      <p className="mt-3 text-center text-xs text-[var(--text-muted)]">
+        চালিয়ে গেলে আপনি{' '}
+        <Link href="/terms" className="underline hover:text-[var(--text-primary)]">
+          ব্যবহারের শর্ত
+        </Link>{' '}
+        ও{' '}
+        <Link href="/privacy" className="underline hover:text-[var(--text-primary)]">
+          গোপনীয়তা নীতি
+        </Link>{' '}
+        মেনে নিচ্ছেন।
       </p>
     </div>
   );

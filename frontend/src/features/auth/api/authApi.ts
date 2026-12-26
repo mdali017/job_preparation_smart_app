@@ -1,4 +1,5 @@
 import { baseApi } from '@/store/baseApi';
+import { backendQuery } from '@/lib/backendQuery';
 import { createClient } from '@/lib/supabase/client';
 import type { Profile, ProfileUpdate } from '../types/auth.types';
 
@@ -74,7 +75,11 @@ export const authApi = baseApi.injectEndpoints({
       },
       invalidatesTags: ['Profile'],
     }),
+    deleteMyAccount: builder.mutation<{ deleted: true }, void>({
+      queryFn: () => backendQuery<{ deleted: true }>('/auth/me', { method: 'DELETE' }),
+    }),
   }),
 });
 
-export const { useGetMyProfileQuery, useUpdateMyProfileMutation } = authApi;
+export const { useDeleteMyAccountMutation, useGetMyProfileQuery, useUpdateMyProfileMutation } =
+  authApi;

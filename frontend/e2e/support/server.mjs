@@ -15,6 +15,8 @@ const PIXEL = Buffer.from(
 
 const db = await createDatabase();
 const users = new Map();
+/** The last recovery mail to each address: where its link leads and the code in it. */
+const recoveryMails = new Map();
 const files = new Map();
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -72,7 +74,21 @@ async function handleAuth(request, url, body) {
       if (users.has(body.email)) return [422, { message: 'User already registered' }];
       return [200, newSession(await addUser({ ...body, name: body.data?.full_name }))];
     }
+    case '/auth/v1/recover': {
+      if (users.has(body.email)) {
+        const link = new URL(url.searchParams.get('redirect_to'));
+        link.searchParams.set('code', randomUUID());
+        recoveryMails.set(body.email, link);
+      }
+      return [200, {}];
+    }
     case '/auth/v1/token': {
+      if (body.auth_code) {
+        const mail = [...recoveryMails].find(([, m]) => m.searchParams.get('code') === body.auth_code);
+        if (!mail || !body.code_verifier) return [400, { error: 'invalid_grant' }];
+        recoveryMails.delete(mail[0]);
+        return [200, newSession(users.get(mail[0]))];
+      }
       const user = body.refresh_token
         ? [...users.values()].find((u) => u.id === body.refresh_token)
         : users.get(body.email);
@@ -81,10 +97,22 @@ async function handleAuth(request, url, body) {
     }
     case '/auth/v1/user': {
       const user = userOf(request);
+      if (user && request.method === 'PUT') user.password = body.password;
       return user ? [200, publicUser(user)] : [401, { message: 'Not signed in' }];
     }
-    default:
+    default: {
+      const [, id] = /^\/auth\/v1\/admin\/users\/(.+)$/.exec(url.pathname) ?? [];
+      if (id) {
+        if (request.headers.authorization !== `Bearer ${SERVICE_KEY}`) return [403, {}];
+        const known = [...users.values()].find((user) => user.id === id);
+        if (!known) return [404, { message: 'User not found' }];
+        if (request.method !== 'DELETE') return [200, publicUser(known)];
+        await db.query('DELETE FROM auth.users WHERE id = $1', [id]);
+        users.delete(known.email);
+        return [200, {}];
+      }
       return [204, null];
+    }
   }
 }
 
@@ -134,6 +162,9 @@ async function handle(request, url, raw) {
   if (url.pathname === '/test/ready') return [200, { ok: true }];
   if (url.pathname === '/test/sql') return [200, (await db.query(raw.toString())).rows];
   if (url.pathname === '/test/users') return [200, { id: (await addUser(body)).id }];
+  if (url.pathname === '/test/recovery-link') {
+    return [200, { link: recoveryMails.get(url.searchParams.get('email'))?.href ?? null }];
+  }
   if (url.pathname.startsWith('/auth/v1/')) return handleAuth(request, url, body);
   if (url.pathname.startsWith('/rest/v1/')) return handleRest(request, url, body);
   if (url.pathname.startsWith('/storage/v1/')) return handleStorage(request, url, body, raw);

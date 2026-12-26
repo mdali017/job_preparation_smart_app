@@ -1,6 +1,7 @@
 import { normalizeQuestionSegment } from '@/features/questions/utils/questionRules';
 import type {
   ExamDependencyCounts,
+  ListedTopic,
   SubjectDependencyCounts,
   TopicDependencyCounts,
   TopicRow,
@@ -105,6 +106,23 @@ export function buildTopicTree(topics: TopicRow[], subjectId: string): TopicTree
   }
 
   return roots;
+}
+
+/** Every topic right below the one above it, the way a long list has to be read. */
+export function listTopicsAsTree(topics: TopicRow[]): ListedTopic[] {
+  const flatten = (nodes: TopicTreeNode[], depth: number): ListedTopic[] =>
+    nodes.flatMap(({ children, ...topic }) => [
+      { ...topic, depth },
+      ...flatten(children, depth + 1),
+    ]);
+  return [...new Set(topics.map((topic) => topic.subject_id))].flatMap((subjectId) =>
+    flatten(buildTopicTree(topics, subjectId), 0)
+  );
+}
+
+/** For `<option>`, which ignores ordinary spaces and any padding. */
+export function indentedTopicName(topic: Pick<ListedTopic, 'depth' | 'name_bn'>): string {
+  return '\u2003'.repeat(topic.depth) + topic.name_bn;
 }
 
 export function swapSortOrderPair<T extends { id: string; sort_order: number }>(

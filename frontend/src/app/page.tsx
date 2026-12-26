@@ -15,7 +15,7 @@ const HIGHLIGHTS = [
   },
   {
     icon: ClipboardList,
-    title: '২০০ প্রশ্নের পূর্ণাঙ্গ মক টেস্ট',
+    title: 'আসল পরীক্ষার মতো মক টেস্ট',
     description: 'সার্ভার-নিয়ন্ত্রিত টাইমার, নেগেটিভ মার্কিং, অফলাইন অটো-সেভ এবং বিষয়ভিত্তিক ফলাফল বিশ্লেষণ।',
   },
 ] as const;
@@ -75,7 +75,7 @@ export default function HomePage() {
             <div className="mt-6 flex flex-wrap gap-4 text-sm text-[var(--text-secondary)]">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-[var(--color-primary)]" />
-                বিসিএস ও এসআই সিলেবাস
+                বিসিএস, এসআই, ব্যাংক ও পেট্রোবাংলার সিলেবাস
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-[var(--color-primary)]" />
