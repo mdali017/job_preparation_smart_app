@@ -1,4 +1,8 @@
-import type { ProgressReport } from '@/features/progress/types/progress.types';
+import type {
+  DayActivity,
+  LearnerTotals,
+  ProgressReport,
+} from '@/features/progress/types/progress.types';
 import type { TestQuestion, TestState } from '@/features/tests/types/tests.types';
 
 export type Json =
@@ -900,6 +904,12 @@ export interface Database {
       };
       submit_test: { Args: { p_test_id: string }; Returns: undefined };
       progress_report: { Args: Record<string, never>; Returns: ProgressReport };
+      learner_totals: { Args: Record<string, never>; Returns: LearnerTotals };
+      daily_activity: { Args: Record<string, never>; Returns: DayActivity[] };
+      topic_coverage: {
+        Args: Record<string, never>;
+        Returns: { topic_id: string; answered: number }[];
+      };
       practice_counts: {
         Args: Record<string, never>;
         Returns: { topic_id: string; question_count: number }[];

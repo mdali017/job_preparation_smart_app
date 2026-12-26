@@ -4,10 +4,17 @@ import type {
   PracticeTopicNode,
 } from '../types/practice.types';
 
-/** Subjects of an exam with their topics; anything without a published question is left out. */
+const sum = (nodes: PracticeTopicNode[], key: 'count' | 'done') =>
+  nodes.reduce((total, node) => total + node[key], 0);
+
+/**
+ * Subjects of an exam with their topics; anything without a published question is left out.
+ * `answered` has the learner's own count per topic, as far as it is known.
+ */
 export function buildPracticeTree(
   taxonomy: PracticeTaxonomy,
-  examSlug: string | null
+  examSlug: string | null,
+  answered: Record<string, number> = {}
 ): PracticeSubjectNode[] {
   const exam = taxonomy.exams.find((e) => e.slug === examSlug);
   // An exam without a syllabus yet shows every subject instead of nothing.
@@ -18,11 +25,11 @@ export function buildPracticeTree(
       .filter((t) => t.subject_id === subjectId && t.parent_id === parentId)
       .map((topic) => {
         const children = topicsUnder(subjectId, topic.id);
-        const own = taxonomy.counts[topic.id] ?? 0;
         return {
           id: topic.id,
           name_bn: topic.name_bn,
-          count: own + children.reduce((sum, child) => sum + child.count, 0),
+          count: (taxonomy.counts[topic.id] ?? 0) + sum(children, 'count'),
+          done: (answered[topic.id] ?? 0) + sum(children, 'done'),
           children,
         };
       })
@@ -32,7 +39,7 @@ export function buildPracticeTree(
     .filter((subject) => !allowed || allowed.has(subject.id))
     .map((subject) => {
       const topics = topicsUnder(subject.id, null);
-      return { ...subject, topics, count: topics.reduce((sum, t) => sum + t.count, 0) };
+      return { ...subject, topics, count: sum(topics, 'count'), done: sum(topics, 'done') };
     })
     .filter((subject) => subject.count > 0);
 }

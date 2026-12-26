@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { buttonClass, CARD, ErrorNote } from '@/components/ui/formControls';
 import { errorText } from '@/lib/backendQuery';
 import { toBanglaNumber } from '@/lib/banglaNumber';
+import { TestTotals } from '@/features/progress/components/LearnerTotals';
 import { formatBanglaTime } from '@/lib/date';
 import { useListTestsQuery } from '../api/testsApi';
+import { TEST_MODE_LABEL } from '../types/tests.types';
 import { StartTestButton } from './StartTestButton';
 
 export function TestsView() {
@@ -30,6 +32,7 @@ export function TestsView() {
       {tests?.length === 0 ? (
         <p className={`${CARD} text-base text-[var(--text-secondary)]`}>এখনো কোনো টেস্ট দেননি।</p>
       ) : null}
+      {tests?.some((test) => test.status !== 'in_progress') ? <TestTotals /> : null}
       <ul className="space-y-3">
         {tests?.map((test) => {
           const open = test.status === 'in_progress';
@@ -43,8 +46,11 @@ export function TestsView() {
                   <span className="block text-base font-semibold text-[var(--text-primary)]">
                     {test.title}
                   </span>
-                  <span className="text-sm text-[var(--text-secondary)]">
-                    {toBanglaNumber(test.total_questions)}টি প্রশ্ন, {formatBanglaTime(test.created_at)}
+                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--text-secondary)]">
+                    <span className="rounded-full bg-[var(--bg-muted)] px-2.5 py-0.5 text-xs font-semibold">
+                      {TEST_MODE_LABEL[test.mode]}
+                    </span>
+                    {toBanglaNumber(test.total_questions)}টি প্রশ্ন · {formatBanglaTime(test.created_at)}
                   </span>
                 </span>
                 <span className="shrink-0 text-base font-semibold tabular-nums text-[var(--color-primary-hover)]">

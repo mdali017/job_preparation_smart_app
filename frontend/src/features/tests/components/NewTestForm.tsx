@@ -14,7 +14,12 @@ import { toBanglaNumber } from '@/lib/banglaNumber';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import type { QuestionDifficulty, TestMode } from '@/types/database.types';
 import { useCreateTestMutation, usePreviewTestQuery } from '../api/testsApi';
-import type { CreateTestPayload, TestRequest, TestSource } from '../types/tests.types';
+import {
+  TEST_MODE_LABEL,
+  type CreateTestPayload,
+  type TestRequest,
+  type TestSource,
+} from '../types/tests.types';
 
 const COUNTS = [10, 25, 50, 100, 200];
 const MAX_COUNT = 200;
@@ -271,10 +276,10 @@ export function NewTestForm() {
         <div role="group" aria-label="ধরন" className="grid gap-2 sm:grid-cols-2">
           {(
             [
-              ['exam', 'পরীক্ষার মতো', 'উত্তর দেখাবে জমা দেওয়ার পর'],
-              ['practice', 'অনুশীলন', 'প্রতিটি উত্তরের পরেই ফল দেখাবে'],
+              ['exam', 'উত্তর দেখাবে জমা দেওয়ার পর'],
+              ['practice', 'প্রতিটি উত্তরের পরেই ফল দেখাবে'],
             ] as const
-          ).map(([value, label, hint]) => (
+          ).map(([value, hint]) => (
             <button
               key={value}
               type="button"
@@ -285,7 +290,9 @@ export function NewTestForm() {
               }}
               className="rounded-lg border border-[var(--border-default)] p-3 text-left aria-pressed:border-[var(--color-primary)] aria-pressed:bg-[var(--color-primary-soft)]"
             >
-              <span className="block text-base font-semibold text-[var(--text-primary)]">{label}</span>
+              <span className="block text-base font-semibold text-[var(--text-primary)]">
+                {TEST_MODE_LABEL[value]}
+              </span>
               <span className="text-sm text-[var(--text-secondary)]">{hint}</span>
             </button>
           ))}

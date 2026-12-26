@@ -15,6 +15,8 @@ import { buttonClass, CARD } from '@/components/ui/formControls';
 import { LogoutButton } from '@/features/auth/components/LogoutButton';
 import { canAccessAdminRoute } from '@/features/auth/utils/roleGuard';
 import { DailyTaskCards } from '@/features/daily-tasks/components/DailyTaskCards';
+import { DailyChart } from '@/features/progress/components/DailyChart';
+import { StudyTotals } from '@/features/progress/components/LearnerTotals';
 import { toBanglaNumber } from '@/lib/banglaNumber';
 import { formatBanglaDate } from '@/lib/date';
 import { getSupabasePublicEnv } from '@/lib/supabase/config';
@@ -112,7 +114,11 @@ export default async function DashboardPage() {
           </div>
         ) : null}
 
+        <StudyTotals />
+
         <DailyTaskCards />
+
+        <DailyChart goal={profile?.daily_goal ?? 10} />
 
         <nav aria-label="পড়াশোনা" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {SHORTCUTS.map(({ href, label, icon: Icon }) => (

@@ -29,6 +29,14 @@ describe('buildPracticeTree', () => {
     expect(bangla?.topics[0]?.children.map((t) => [t.id, t.count])).toEqual([['sandhi', 3]]);
   });
 
+  it('adds up what the learner has answered in the same way', () => {
+    const [bangla, english] = buildPracticeTree(taxonomy, null, { grammar: 1, sandhi: 2 });
+    expect([bangla?.done, bangla?.topics[0]?.done, bangla?.topics[0]?.children[0]?.done]).toEqual([
+      3, 3, 2,
+    ]);
+    expect(english?.done).toBe(0);
+  });
+
   it('shows every subject without an exam, or when the exam has no syllabus yet', () => {
     expect(buildPracticeTree(taxonomy, null).map((s) => s.id)).toEqual(['bn', 'en']);
     expect(buildPracticeTree(taxonomy, 'new').map((s) => s.id)).toEqual(['bn', 'en']);

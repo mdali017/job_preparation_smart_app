@@ -90,6 +90,17 @@ export const practiceApi = baseApi.injectEndpoints({
       keepUnusedDataFor: 600,
     }),
 
+    /** Apart from the taxonomy, which is kept for minutes while this changes with every answer. */
+    getTopicCoverage: builder.query<Record<string, number>, void>({
+      async queryFn() {
+        const { data, error } = await createClient().rpc('topic_coverage', {});
+        return error
+          ? failed('হিসাব লোড করা যায়নি।')
+          : { data: Object.fromEntries(data.map((row) => [row.topic_id, row.answered])) };
+      },
+      keepUnusedDataFor: 0,
+    }),
+
     listPracticeQuestions: builder.infiniteQuery<
       PracticePage,
       { topicId: string; filter: PracticeFilter },
@@ -250,6 +261,7 @@ export const practiceApi = baseApi.injectEndpoints({
 
 export const {
   useGetPracticeTaxonomyQuery,
+  useGetTopicCoverageQuery,
   useListPracticeQuestionsInfiniteQuery,
   useGetLearnerQuestionsQuery,
   useGetRelatedQuestionsQuery,

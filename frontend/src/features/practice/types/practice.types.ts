@@ -33,6 +33,8 @@ export interface PracticeTopicNode {
   name_bn: string;
   /** Including the topics below it. */
   count: number;
+  /** How many of them the learner has answered at least once. */
+  done: number;
   children: PracticeTopicNode[];
 }
 
@@ -40,6 +42,7 @@ export interface PracticeSubjectNode {
   id: string;
   name_bn: string;
   count: number;
+  done: number;
   topics: PracticeTopicNode[];
 }
 

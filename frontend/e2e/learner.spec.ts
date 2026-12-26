@@ -122,3 +122,47 @@ test('answers stay on the server until a question is answered', async ({ page })
   await card.getByRole('button', { name: new RegExp(`^${LETTER[question!.correct_option]}\\.`) }).click();
   await expect(card.getByText('সঠিক হয়েছে।')).toBeVisible();
 });
+
+test('the dashboard, the practice list and the test list say how much is done', async ({ page }) => {
+  const user = await createUser();
+  const [topic] = await sql<{ id: string }>(`SELECT id FROM topics WHERE name_bn = 'সন্ধি'`);
+  await sql(`INSERT INTO attempts (user_id, question_id, selected_option, is_correct, source, created_at)
+    SELECT '${user.id}', q.id, 'a', false, 'practice', now() - days * interval '2 days'
+    FROM (SELECT id FROM questions WHERE topic_id = '${topic!.id}' ORDER BY id LIMIT 3) q,
+         generate_series(0, 1) AS days`);
+
+  await login(page, user);
+  const totals = page.locator('dl', { hasText: 'মোট উত্তর' });
+  await expect(totals).toContainText('আজ উত্তর৩টি');
+  await expect(totals).toContainText('মোট উত্তর৬টি');
+  await expect(totals).toContainText('আলাদা প্রশ্ন৩টি');
+
+  await expect(page.getByText('আজ: ৩টি উত্তর, ০টি সঠিক (০%)')).toBeVisible();
+  const days = page.getByRole('group', { name: 'প্রতিদিনের উত্তর' }).getByRole('button');
+  await expect(days).toHaveCount(7);
+  await days.nth(5).click();
+  await expect(page.locator('p[aria-live]', { hasText: 'উত্তর দেননি' })).toBeVisible();
+  await page.getByRole('button', { name: '৩০ দিন' }).click();
+  await expect(days).toHaveCount(30);
+  await days.nth(27).press('ArrowRight');
+  await expect(days.nth(28)).toBeFocused();
+
+  await page.goto('/practice');
+  await page.locator('summary', { hasText: 'বাংলা ভাষা ও সাহিত্য' }).click();
+  await expect(page.getByRole('link', { name: /^সন্ধি/ })).toContainText('৩৩টির মধ্যে ৩টি দিয়েছেন');
+
+  await page.goto('/tests');
+  await expect(page.getByText('এখনো কোনো টেস্ট দেননি।')).toBeVisible();
+  await page.getByRole('button', { name: 'ঝটপট ১০টি প্রশ্ন' }).click();
+  await page.getByRole('button', { name: /^খ\./ }).click();
+  await page.getByRole('button', { name: 'জমা দিন' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'জমা দিন' }).click();
+  await expect(page).toHaveURL(/result/);
+  await page.goto('/tests');
+  // A few real questions among the samples have another answer than "খ".
+  const tests = page.locator('dl', { hasText: 'টেস্ট দিয়েছেন' });
+  await expect(tests).toContainText('টেস্ট দিয়েছেন১টি');
+  await expect(tests).toContainText('মোট প্রশ্ন১০টি');
+  await expect(tests).toContainText(/গড়ে সঠিক(০|১০)%/);
+  await expect(page.getByRole('link', { name: /সব বিষয়/ })).toContainText('অনুশীলন');
+});

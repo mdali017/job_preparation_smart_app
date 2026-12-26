@@ -2,14 +2,31 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, CircleCheck } from 'lucide-react';
 import { CARD, ErrorNote } from '@/components/ui/formControls';
 import { useGetMyProfileQuery } from '@/features/auth/api/authApi';
 import { errorText } from '@/lib/backendQuery';
 import { toBanglaNumber } from '@/lib/banglaNumber';
-import { useGetPracticeTaxonomyQuery } from '../api/practiceApi';
+import { useGetPracticeTaxonomyQuery, useGetTopicCoverageQuery } from '../api/practiceApi';
 import type { PracticeTopicNode } from '../types/practice.types';
 import { buildPracticeTree } from '../utils/practiceTree';
+
+function Coverage({ count, done }: { count: number; done: number }) {
+  return (
+    <span className="flex items-center gap-1 text-sm font-normal tabular-nums text-[var(--text-secondary)]">
+      {done >= count ? (
+        <>
+          <CircleCheck aria-hidden="true" className="h-4 w-4 text-[var(--color-success)]" />
+          {toBanglaNumber(count)}টিই দিয়েছেন
+        </>
+      ) : done > 0 ? (
+        `${toBanglaNumber(count)}টির মধ্যে ${toBanglaNumber(done)}টি দিয়েছেন`
+      ) : (
+        `${toBanglaNumber(count)}টি প্রশ্ন`
+      )}
+    </span>
+  );
+}
 
 function TopicLinks({ topics, depth = 0 }: { topics: PracticeTopicNode[]; depth?: number }) {
   return (
@@ -18,11 +35,11 @@ function TopicLinks({ topics, depth = 0 }: { topics: PracticeTopicNode[]; depth?
         <li key={topic.id}>
           <Link
             href={`/practice/${topic.id}`}
-            className="flex min-h-[48px] items-center gap-2 rounded-lg px-3 text-base text-[var(--text-primary)] hover:bg-[var(--color-primary-soft)]"
+            className="flex min-h-[48px] items-center gap-2 rounded-lg px-3 py-1.5 text-base text-[var(--text-primary)] hover:bg-[var(--color-primary-soft)]"
           >
-            <span className="flex-1">{topic.name_bn}</span>
-            <span className="text-sm tabular-nums text-[var(--text-secondary)]">
-              {toBanglaNumber(topic.count)}টি
+            <span className="flex-1">
+              {topic.name_bn}
+              <Coverage count={topic.count} done={topic.done} />
             </span>
             <ChevronRight aria-hidden="true" className="h-4 w-4 text-[var(--text-muted)]" />
           </Link>
@@ -35,6 +52,7 @@ function TopicLinks({ topics, depth = 0 }: { topics: PracticeTopicNode[]; depth?
 
 export function PracticeBrowser({ openSubjectId }: { openSubjectId?: string }) {
   const { data: taxonomy, error } = useGetPracticeTaxonomyQuery();
+  const { data: answered } = useGetTopicCoverageQuery();
   const { data: profile, isLoading: profileLoading } = useGetMyProfileQuery();
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -50,7 +68,7 @@ export function PracticeBrowser({ openSubjectId }: { openSubjectId?: string }) {
   }
 
   const examSlug = picked ?? profile?.target_exam ?? '';
-  const subjects = buildPracticeTree(taxonomy, examSlug || null);
+  const subjects = buildPracticeTree(taxonomy, examSlug || null, answered);
 
   return (
     <div className="space-y-5">
@@ -81,12 +99,12 @@ export function PracticeBrowser({ openSubjectId }: { openSubjectId?: string }) {
               className={`${CARD} group`}
             >
               <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2">
-                <h2 className="flex-1 text-lg font-semibold text-[var(--text-primary)]">
-                  {subject.name_bn}
-                </h2>
-                <span className="text-sm tabular-nums text-[var(--text-secondary)]">
-                  {toBanglaNumber(subject.count)}টি প্রশ্ন
-                </span>
+                <div className="flex-1">
+                  <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+                    {subject.name_bn}
+                  </h2>
+                  <Coverage count={subject.count} done={subject.done} />
+                </div>
                 <ChevronRight
                   aria-hidden="true"
                   className="h-5 w-5 text-[var(--text-muted)] group-open:rotate-90"

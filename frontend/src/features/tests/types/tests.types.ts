@@ -9,6 +9,11 @@ import type {
 export type TestSource = 'all' | 'repeated' | 'mistakes' | 'unseen' | 'edition';
 
 /** Mirrors backend/src/modules/tests/tests.schema.ts. */
+export const TEST_MODE_LABEL: Record<TestMode, string> = {
+  exam: 'পরীক্ষার মতো',
+  practice: 'অনুশীলন',
+};
+
 export interface TestRequest {
   exam_ids: string[];
   by_syllabus: boolean;
